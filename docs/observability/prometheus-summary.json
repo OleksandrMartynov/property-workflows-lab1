@@ -1,0 +1,162 @@
+{
+  "rps_by_route": [
+    {
+      "labels": {
+        "route": "/api/health"
+      },
+      "value": 0.06956340269384277
+    },
+    {
+      "labels": {
+        "route": "/runs"
+      },
+      "value": 31.999165239167674
+    },
+    {
+      "labels": {
+        "route": "/"
+      },
+      "value": 0
+    },
+    {
+      "labels": {
+        "route": "/templates"
+      },
+      "value": 15.043085832543499
+    }
+  ],
+  "p95_by_route_s": [
+    {
+      "labels": {
+        "route": "/runs"
+      },
+      "value": 0.09888080581980974
+    },
+    {
+      "labels": {
+        "route": "/"
+      },
+      "value": null
+    },
+    {
+      "labels": {
+        "route": "/templates"
+      },
+      "value": 0.2368674089068826
+    },
+    {
+      "labels": {
+        "route": "/api/health"
+      },
+      "value": 0.004750000000000001
+    }
+  ],
+  "p99_all_s": [
+    {
+      "labels": {},
+      "value": 0.24255769230769225
+    }
+  ],
+  "error_ratio": [],
+  "cpu_cores_max": [
+    {
+      "labels": {
+        "app": "property-workflows",
+        "env": "compose",
+        "instance": "app:3000",
+        "job": "property-workflows"
+      },
+      "value": 1.1689607662774009
+    }
+  ],
+  "rss_bytes_max": [
+    {
+      "labels": {
+        "app": "property-workflows",
+        "env": "compose",
+        "instance": "app:3000",
+        "job": "property-workflows"
+      },
+      "value": 646774784
+    }
+  ],
+  "heap_used_bytes_max": [
+    {
+      "labels": {
+        "app": "property-workflows",
+        "env": "compose",
+        "instance": "app:3000",
+        "job": "property-workflows"
+      },
+      "value": 248210792
+    }
+  ],
+  "eventloop_p99_max_s": [
+    {
+      "labels": {
+        "app": "property-workflows",
+        "env": "compose",
+        "instance": "app:3000",
+        "job": "property-workflows"
+      },
+      "value": 0.075497471
+    }
+  ],
+  "db_p95_by_target_s": [
+    {
+      "labels": {
+        "op": "select",
+        "target": "templates"
+      },
+      "value": 0.003913749999999999
+    },
+    {
+      "labels": {
+        "op": "select",
+        "target": "template_versions"
+      },
+      "value": 0.0024376526082130964
+    },
+    {
+      "labels": {
+        "op": "select",
+        "target": "template_version_tasks"
+      },
+      "value": 0.0024753132118451025
+    },
+    {
+      "labels": {
+        "op": "select",
+        "target": "profiles"
+      },
+      "value": 0.0024528162575571406
+    },
+    {
+      "labels": {
+        "op": "select",
+        "target": "run_tasks"
+      },
+      "value": 0.008496237054972908
+    },
+    {
+      "labels": {
+        "op": "select",
+        "target": "runs"
+      },
+      "value": 0.006138618479088662
+    },
+    {
+      "labels": {
+        "op": "rpc",
+        "target": "list_assignable_users"
+      },
+      "value": 0.0024804114427312823
+    }
+  ],
+  "gc_seconds_per_s": [
+    {
+      "labels": {},
+      "value": 0.02504561207507676
+    }
+  ]
+}
