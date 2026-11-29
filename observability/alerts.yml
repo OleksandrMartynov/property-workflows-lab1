@@ -1,0 +1,23 @@
+groups:
+  - name: property-workflows
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Більше 5% відповідей 5xx за 5 хвилин" }
+      - alert: SlowRequestsP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!="/_next/static"}[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "p95 затримки сторінок > 500 мс" }
+      - alert: EventLoopLag
+        expr: nodejs_eventloop_lag_p99_seconds > 0.2
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "p99 затримки event loop > 200 мс — CPU-bound код блокує Node.js" }
+      - alert: HighMemory
+        expr: process_resident_memory_bytes > 512 * 1024 * 1024
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "RSS процесу > 512 МБ" }

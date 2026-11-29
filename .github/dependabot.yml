@@ -1,0 +1,24 @@
+# Dependabot: щотижневі PR з оновленнями npm-пакетів, базового образу Docker і дій GitHub.
+# cooldown узгоджено з .npmrc min-release-age=7: свіжі версії (можливо шкідливі) не пропонуються перші 7 днів.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

@@ -1,0 +1,18 @@
+# Trivy: сканування вразливостей (залежності npm, образ Docker), секретів і помилок конфігурації (Dockerfile, compose).
+# Локально: trivy fs --config trivy.yaml .     Образ: trivy image --config trivy.yaml property-workflows:local
+severity:
+  - CRITICAL
+  - HIGH
+  - MEDIUM
+scan:
+  scanners:
+    - vuln
+    - secret
+    - misconfig
+  skip-dirs:
+    - node_modules
+    - .next
+    - coverage
+    - reports
+vulnerability:
+  ignore-unfixed: false

@@ -1,0 +1,27 @@
+# dependencies
+/node_modules
+# testing / coverage / reports
+/coverage
+/reports/
+/test-results/
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+# local database (PGlite)
+/.data/
+# profiling output
+*.cpuprofile
+*.heapprofile
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+# env files
+.env*
+!.env.example
+# sonar
+/.scannerwork/

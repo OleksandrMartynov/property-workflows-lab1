@@ -1,0 +1,57 @@
+# Локальне середовище спостереження (Лаб. 1):
+#   app        — Property Workflows (Next.js + PGlite), http://localhost:3000, метрики — /metrics
+#   jaeger     — розподілений трейсинг (OTLP/HTTP :4318), UI http://localhost:16686
+#   prometheus — збір метрик з app:3000/metrics кожні 5 с, UI http://localhost:9090
+#   grafana    — дашборд «Property Workflows», http://localhost:3001 (anonymous viewer, admin/admin)
+# Запуск: docker compose up -d --build   Навантаження: npm run load -- --url http://localhost:3000
+services:
+  app:
+    build: .
+    image: property-workflows:local
+    ports: ["3000:3000"]
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: property-workflows
+      SESSION_SECRET: ${SESSION_SECRET:-compose-local-secret-change-me}
+      COOKIE_SECURE: "false"
+      APP_ENV: compose
+      GIT_SHA: ${GIT_SHA:-local}
+    volumes: ["pgdata:/data"]
+    depends_on: [jaeger]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.5.0
+    ports:
+      - "16686:16686" # UI
+      - "4318:4318"   # OTLP/HTTP
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.3.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports: ["9090:9090"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on: [app]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    ports: ["3001:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/property-workflows.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

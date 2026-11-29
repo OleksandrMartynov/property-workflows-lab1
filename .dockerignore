@@ -1,0 +1,14 @@
+node_modules
+.next
+.data
+coverage
+reports
+.git
+.github
+*.cpuprofile
+*.heapprofile
+.clinic
+.env*
+!.env.example
+docs
+tests

@@ -1,0 +1,67 @@
+{
+  "url": "http://localhost:3100",
+  "duration": 10,
+  "connections": 10,
+  "results": [
+    {
+      "scenario": "home",
+      "path": "/",
+      "note": "головна: мої задачі, лічильники запусків",
+      "requests": 16,
+      "rps": 1.6,
+      "latency_p50_ms": 4296,
+      "latency_p90_ms": 7663,
+      "latency_p99_ms": 8516,
+      "latency_max_ms": 8516,
+      "throughput_kbps": 157,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0
+    },
+    {
+      "scenario": "runs",
+      "path": "/runs",
+      "note": "список запусків (50 на сторінку) + прогрес",
+      "requests": 15,
+      "rps": 1.5,
+      "latency_p50_ms": 3892,
+      "latency_p90_ms": 8713,
+      "latency_p99_ms": 9495,
+      "latency_max_ms": 9495,
+      "throughput_kbps": 620,
+      "non2xx": 0,
+      "errors": 1,
+      "timeouts": 1
+    },
+    {
+      "scenario": "run",
+      "path": "/runs/[id]",
+      "note": "сторінка запуску: задачі, документи",
+      "requests": 132,
+      "rps": 13.2,
+      "latency_p50_ms": 627,
+      "latency_p90_ms": 641,
+      "latency_p99_ms": 2484,
+      "latency_max_ms": 2669,
+      "throughput_kbps": 1311,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0
+    },
+    {
+      "scenario": "templates",
+      "path": "/templates",
+      "note": "шаблони: поточні версії",
+      "requests": 160,
+      "rps": 16,
+      "latency_p50_ms": 589,
+      "latency_p90_ms": 616,
+      "latency_p99_ms": 1322,
+      "latency_max_ms": 1440,
+      "throughput_kbps": 844,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0
+    }
+  ]
+}

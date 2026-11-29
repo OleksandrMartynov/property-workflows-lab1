@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+# Образ застосунку: збірка Next.js + custom server (метрики /metrics) + локальна база PGlite у томі /data.
+ARG NODE_VERSION=22-alpine
+
+FROM node:${NODE_VERSION} AS deps
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --no-audit --no-fund
+
+FROM deps AS build
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+
+FROM node:${NODE_VERSION} AS runtime
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    PGLITE_DATA_DIR=/data/pglite
+WORKDIR /app
+RUN addgroup -S app && adduser -S app -G app && mkdir -p /data && chown app:app /data
+COPY --from=build --chown=app:app /app/node_modules ./node_modules
+COPY --from=build --chown=app:app /app/.next ./.next
+COPY --from=build /app/package.json /app/server.mjs /app/next.config.mjs ./
+COPY --from=build /app/db ./db
+COPY --from=build /app/src/lib/observability/registry.mjs ./src/lib/observability/registry.mjs
+USER app
+EXPOSE 3000
+VOLUME ["/data"]
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
+CMD ["node", "server.mjs"]

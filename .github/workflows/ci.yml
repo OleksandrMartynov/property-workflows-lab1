@@ -1,0 +1,127 @@
+# CI (Лаб. 1): збірка → тести з покриттям → SonarCloud → Trivy (залежності, конфігурації, образ Docker).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build, lint, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # повна історія — SonarCloud визначає нові рядки й авторів
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit + DB tests with coverage
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
+      - name: Smoke (custom server + health + metrics)
+        run: |
+          PORT=3000 SEED_RUNS=50 PGLITE_DATA_DIR=memory:// node server.mjs > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/api/health && break; sleep 1; done
+          curl -sf http://localhost:3000/api/health | tee health.json
+          curl -sf http://localhost:3000/metrics | grep -E '^(http_requests_total|process_cpu_seconds_total|db_query_duration_seconds_count)' | head -20
+          node scripts/load-test.mjs --url http://localhost:3000 --duration 10 --connections 10
+          kill %1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-load
+          path: |
+            coverage/lcov.info
+            coverage/coverage-summary.json
+            reports/load/
+            server.log
+          retention-days: 14
+      - name: SonarCloud scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
+
+  trivy:
+    name: Trivy (deps, secrets, config, image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # SARIF → вкладка Security → Code scanning
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan (npm deps, secrets, Dockerfile/compose misconfig)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          trivy-config: trivy.yaml
+          format: table
+          output: trivy-fs.txt
+          exit-code: "0"
+      - name: Trivy filesystem scan (SARIF)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          trivy-config: trivy.yaml
+          format: sarif
+          output: trivy-fs.sarif
+          skip-setup-trivy: true
+      - name: Build image
+        run: docker build -t property-workflows:${{ github.sha }} .
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: property-workflows:${{ github.sha }}
+          format: table
+          output: trivy-image.txt
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: "0"
+          skip-setup-trivy: true
+      - name: Gate — no CRITICAL vulnerabilities with a fix
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Trivy — filesystem'; echo '```'; cat trivy-fs.txt; echo '```'; echo '## Trivy — image'; echo '```'; cat trivy-image.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        continue-on-error: true # Code scanning доступний для публічних репозиторіїв
+        with:
+          sarif_file: trivy-fs.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-reports
+          path: trivy-*.*
+          retention-days: 14

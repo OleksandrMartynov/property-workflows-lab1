@@ -1,0 +1,52 @@
+[
+  {
+    "email": "admin@example.test",
+    "full_name": "Olena Demo-Admin",
+    "role": "admin"
+  },
+  {
+    "email": "manager.a@example.test",
+    "full_name": "Andrii Demo-Manager-A",
+    "role": "manager"
+  },
+  {
+    "email": "manager.b@example.test",
+    "full_name": "Maria Demo-Manager-B",
+    "role": "manager"
+  },
+  {
+    "email": "manager.c@example.test",
+    "full_name": "Taras Demo-Manager-C",
+    "role": "manager"
+  },
+  {
+    "email": "admin.c@example.test",
+    "full_name": "Iryna Demo-Admin-C",
+    "role": "admin"
+  },
+  {
+    "email": "pm-manager@example.test",
+    "full_name": "PM Demo-Manager",
+    "role": "manager"
+  },
+  {
+    "email": "pm-admin@example.test",
+    "full_name": "PM Demo-Admin",
+    "role": "admin"
+  },
+  {
+    "email": "vendor.v@example.test",
+    "full_name": "Viktor Demo-Vendor-V",
+    "role": "vendor"
+  },
+  {
+    "email": "pm-vendor@example.test",
+    "full_name": "PM Demo-Vendor",
+    "role": "vendor"
+  },
+  {
+    "email": "manager.d@example.test",
+    "full_name": "Dmytro Demo-Manager-D",
+    "role": "manager"
+  }
+]
