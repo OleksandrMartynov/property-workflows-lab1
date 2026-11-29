@@ -248,8 +248,11 @@ const body = [
     "Інтегровано **SonarCloud**: файл `sonar-project.properties` (ключ проєкту, організація, джерела, тести, виключення згенерованих файлів, звіт покриття `coverage/lcov.info`) і крок `SonarSource/sonarqube-scan-action` у CI. Сканування запускається після тестів, тож SonarCloud отримує покриття. Крок виконується лише за наявності секрету `SONAR_TOKEN`, щоб форки й PR від Dependabot не падали без токена.",
   ),
   P(D.sonar.status),
+  ...table("Результати аналізу SonarCloud", D.sonar.table, [0.4, 0.3, 0.3]),
+  ...figure("docs/observability/sonarcloud-summary.png", "SonarCloud: підсумок аналізу гілки main"),
+  ...D.sonar.findings.map(P),
   P(
-    `Додатково статичний аналіз виконують ESLint (правила TypeScript, React, Next.js, Vitest; режим \`--max-warnings 0\`) і перевірка типів \`tsc --noEmit\`. Покриття тестами за останнім прогоном CI: рядки – ${D.coverage.lines}%, інструкції – ${D.coverage.statements}%, функції – ${D.coverage.functions}%, гілки – ${D.coverage.branches}% (${D.tests.files} файлів, ${D.tests.count} тестів, усі пройшли).`,
+    `Додатково статичний аналіз виконують ESLint (правила TypeScript, React, Next.js, Vitest; режим \`--max-warnings 0\`) і перевірка типів \`tsc --noEmit\`. Покриття за звітом Vitest в останньому прогоні CI: рядки – ${D.coverage.lines}%, інструкції – ${D.coverage.statements}%, функції – ${D.coverage.functions}%, гілки – ${D.coverage.branches}% (${D.tests.files} файлів, ${D.tests.count} тестів, усі пройшли).`,
   ),
 
   H2("6. Файл .editorconfig"),
