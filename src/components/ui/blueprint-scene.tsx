@@ -336,7 +336,7 @@ function Story({ palette, playing, replay, onIntroEnd }: { palette: Palette; pla
     if (typeof pinned === "number") time.current = Math.min(pinned, INTRO_END);
     else if (playing && time.current < INTRO_END) {
       time.current = Math.min(time.current + Math.min(delta, 0.05), INTRO_END);
-      if (time.current === INTRO_END) onIntroEnd();
+      if (time.current >= INTRO_END) onIntroEnd();
     }
     const fold = scene.apply(time.current);
     // Курсор злегка нахиляє креслення; складена картка стоїть рівно, щоб збігтися з живою.

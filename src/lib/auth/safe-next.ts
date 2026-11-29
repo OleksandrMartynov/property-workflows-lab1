@@ -15,7 +15,7 @@ export function safeNext(value: unknown): string {
   // РОЗІБРАНИЙ шлях, а не сирий рядок (відгук викладача до WS10, пункт 1): `/a/..//evil.example/x` проходить перевірку
   // походження, але після нормалізації стає `//evil.example/x`, і клієнтський роутер Next повів би на інший хост.
   try {
-    const base = "http://local.invalid";
+    const base = "https://local.invalid";
     const url = new URL(value, base);
     if (url.origin !== base || url.pathname.startsWith("//") || url.pathname.includes("\\")) return FALLBACK;
     return url.pathname + url.search + url.hash;

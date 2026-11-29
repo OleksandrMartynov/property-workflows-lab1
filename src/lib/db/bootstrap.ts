@@ -70,7 +70,8 @@ export async function migrate(db: PGlite, password = process.env.DEMO_USER_PASSW
   await db.exec(AUTH_SHIM);
   const migrations = readdirSync(join(/* turbopackIgnore: true */ root(), "db", "migrations"))
     .filter((f) => f.endsWith(".sql"))
-    .sort();
+    // Порядок міграцій — за часовою міткою в імені, побайтово (не за локаллю).
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const file of migrations) await db.exec(read("db", "migrations", file));
   await db.exec(read("db", "seed.sql"));
 

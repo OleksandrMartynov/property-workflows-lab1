@@ -20,5 +20,9 @@ sdk.start();
 console.log(JSON.stringify({ event: "otel.started", ts: new Date().toISOString(), endpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT }));
 
 process.once("SIGTERM", () => {
-  sdk.shutdown().finally(() => process.exit(0));
+  // Помилка зупинки SDK не має значення: процес однаково завершується.
+  sdk
+    .shutdown()
+    .catch(() => undefined)
+    .finally(() => process.exit(0));
 });
