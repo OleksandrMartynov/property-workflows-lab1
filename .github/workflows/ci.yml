@@ -46,7 +46,7 @@ jobs:
           curl -sf http://localhost:3000/metrics | grep -E '^(http_requests_total|process_cpu_seconds_total|db_query_duration_seconds_count)' | head -20
           node scripts/load-test.mjs --url http://localhost:3000 --duration 10 --connections 10
           kill %1 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage-and-load
@@ -119,7 +119,7 @@ jobs:
         continue-on-error: true # Code scanning доступний для публічних репозиторіїв
         with:
           sarif_file: trivy-fs.sarif
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: trivy-reports
