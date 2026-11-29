@@ -62,6 +62,61 @@ jobs:
         env:
           SONAR_HOST_URL: https://sonarcloud.io
 
+  postgres:
+    # Лаб. 2: той самий застосунок на справжньому PostgreSQL 16 (як Azure Database for PostgreSQL Flexible Server):
+    # міграції (двічі — ідемпотентність), принцип мінімальних прав ролей pw_app / pw_worker, smoke і коротке
+    # навантаження застосунку під pw_app; плюс збірка бандла Azure Functions.
+    name: PostgreSQL + Functions build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pwadmin
+          POSTGRES_PASSWORD: pwadmin-ci
+          POSTGRES_DB: property_workflows
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pwadmin" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_ADMIN_URL: postgres://pwadmin:pwadmin-ci@localhost:5432/property_workflows
+      APP_DB_PASSWORD: app-ci-password
+      WORKER_DB_PASSWORD: worker-ci-password
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Migrations (twice — idempotent)
+        run: |
+          SEED_RUNS=50 node db/migrate-cli.mjs
+          node db/migrate-cli.mjs
+      - name: Least-privilege checks (pw_app, pw_worker)
+        run: node scripts/ci/pg-privileges.mjs
+      - name: Build
+        run: npm run build
+      - name: App on PostgreSQL as pw_app (smoke + load)
+        run: |
+          DATABASE_URL=postgres://pw_app:app-ci-password@localhost:5432/property_workflows PORT=3000 node server.mjs > server-pg.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/api/health && break; sleep 1; done
+          curl -sf http://localhost:3000/api/health
+          node scripts/load-test.mjs --url http://localhost:3000 --duration 10 --connections 10 --scenario home,runs,run,templates --out reports/load-pg
+          kill %1 || true
+      - name: Azure Functions bundle
+        working-directory: functions
+        run: npm ci --no-audit --no-fund && node build.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: postgres-run
+          path: |
+            server-pg.log
+            reports/load-pg/
+          retention-days: 14
+
   trivy:
     name: Trivy (deps, secrets, config, image)
     runs-on: ubuntu-latest

@@ -12,3 +12,5 @@ reports
 !.env.example
 docs
 tests
+functions
+infra

@@ -1,0 +1,116 @@
+#cloud-config
+# Підготовка VM вебзастосунку (Лаб. 2). Секретів тут немає: /opt/pw/deploy.sh бере їх із Key Vault ідентичністю VM.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - jq
+  - ca-certificates
+  - curl
+
+write_files:
+  - path: /opt/pw/deploy.sh
+    permissions: "0750"
+    content: |
+      #!/usr/bin/env bash
+      # /opt/pw/deploy.sh <тег-образу> — розгортання нової версії. Викликає infra/deploy.sh через az vm run-command.
+      # Кроки: секрети з Key Vault → образ з ACR → міграції бази → статика в Blob → перезапуск compose.
+      set -euo pipefail
+      TAG="$1"
+      KV="${key_vault}"
+      ACR="${acr_name}"
+      IMAGE="${acr_server}/property-workflows:$TAG"
+      cd /opt/pw
+      log() { echo "{\"event\":\"deploy.$1\",\"ts\":\"$(date -u +%FT%TZ)\",\"tag\":\"$TAG\"}"; }
+
+      # Ідентичність VM (Managed Identity): жодних паролів чи ключів на диску до цього моменту.
+      az login --identity --allow-no-subscriptions --output none
+      secret() { az keyvault secret show --vault-name "$KV" --name "$1" --query value --output tsv; }
+
+      umask 077
+      cat > app.env <<ENV
+      DATABASE_URL=$(secret database-url-app)
+      SESSION_SECRET=$(secret session-secret)
+      APPLICATIONINSIGHTS_CONNECTION_STRING=$(secret appinsights-connection-string)
+      ENV
+      cat > migrate.env <<ENV
+      DATABASE_ADMIN_URL=$(secret database-admin-url)
+      APP_DB_PASSWORD=$(secret pw-app-db-password)
+      WORKER_DB_PASSWORD=$(secret pw-worker-db-password)
+      SEED_RUNS=200
+      ENV
+
+      az acr login --name "$ACR" --output none
+      docker pull "$IMAGE"
+      log pulled
+
+      # Міграції — від адміністратора бази, окремим контейнером; застосунок далі працює роллю pw_app.
+      docker run --rm --env-file migrate.env "$IMAGE" node db/migrate-cli.mjs
+      rm -f migrate.env
+      log migrated
+
+      # Статика (/_next/static) — у Blob з того самого образу (ті самі хеші файлів).
+      docker run --rm -e AZURE_STORAGE_BLOB_ENDPOINT="${blob_endpoint}" -e ASSETS_CONTAINER=assets "$IMAGE" node scripts/publish-assets.mjs
+      log assets
+
+      IMAGE="$IMAGE" docker compose -f compose.yml up -d --remove-orphans --wait
+      docker image prune -f > /dev/null
+      log done
+
+  - path: /opt/pw/compose.yml
+    permissions: "0640"
+    content: |
+      # Вебзастосунок за Caddy (HTTPS). Образ задає deploy.sh (IMAGE=…).
+      services:
+        app:
+          image: $${IMAGE}
+          restart: unless-stopped
+          env_file: [app.env]
+          environment:
+            APP_ENV: azure
+            COOKIE_SECURE: "true"
+            OTEL_SERVICE_NAME: property-workflows-web
+            AZURE_STORAGE_BLOB_ENDPOINT: "${blob_endpoint}"
+            AZURE_SERVICEBUS_NAMESPACE: "${servicebus}"
+            PG_POOL_MAX: "10"
+          logging:
+            driver: json-file
+            options: { max-size: "10m", max-file: "3" }
+        caddy:
+          image: caddy:2
+          restart: unless-stopped
+          ports: ["80:80", "443:443"]
+          environment:
+            DOMAIN: "${domain}"
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+          depends_on:
+            app:
+              condition: service_healthy
+      volumes:
+        caddy_data: {}
+        caddy_config: {}
+
+  - path: /opt/pw/Caddyfile
+    permissions: "0644"
+    content: |
+      # HTTPS для *.cloudapp.azure.com: сертифікат Let's Encrypt Caddy отримує й оновлює сам.
+      {$DOMAIN} {
+        encode zstd gzip
+        # Метрики Prometheus — лише всередині VM, не з інтернету.
+        @metrics path /metrics
+        respond @metrics 404
+        reverse_proxy app:3000
+        header -Server
+      }
+
+runcmd:
+  # 1 ГБ RAM на B1s мало для Node.js + Docker — 2 ГБ swap як запас.
+  - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - systemctl enable --now docker
+  # Azure CLI — для входу ідентичністю VM (Key Vault, ACR) у deploy.sh.
+  - curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+  - touch /opt/pw/.ready

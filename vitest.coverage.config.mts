@@ -40,9 +40,9 @@ export default mergeConfig(
       coverage: {
         provider: "v8",
         // Без include звіт показав би лише імпортовані тестами файли — сторінки з 0 % зникли б.
-        include: ["src/**/*.{ts,tsx}"],
+        include: ["src/**/*.{ts,tsx}", "functions/src/**/*.ts"],
         // Згенеровані типи й компоненти дизайн-системи (якщо є shadcn/ui) — не ваш код під тестами.
-        exclude: ["src/lib/db/database.types.ts", "src/components/ui/**"],
+        exclude: ["src/lib/db/database.types.ts", "src/components/ui/**", "src/instrumentation.azure.ts", "functions/src/index.ts"],
         // html — для людей (coverage/index.html), json-summary — для npm run coverage:summary, json — для інших інструментів.
         // lcov — для SonarCloud (sonar.javascript.lcov.reportPaths).
         reporter: ["text-summary", "html", "json-summary", "json", "lcov"],
