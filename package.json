@@ -47,7 +47,7 @@
     "@vitest/coverage-v8": "5.0.3",
     "@vitest/eslint-plugin": "1.6.27",
     "autocannon": "^9.0.0",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.4.3",
     "tailwindcss": "^4",
     "typescript": "^5",
