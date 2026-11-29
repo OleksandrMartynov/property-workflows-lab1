@@ -92,6 +92,9 @@ const eslintConfig = defineConfig([
     "reports/**",
     "test-results/**",
     ".data/**",
+    // Лаб. 2: збірка Azure Functions (esbuild-бандл) і стан Terraform.
+    "functions/dist/**",
+    "infra/.terraform/**",
   ]),
 ]);
 
