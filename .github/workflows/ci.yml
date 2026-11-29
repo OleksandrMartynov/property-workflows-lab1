@@ -72,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy filesystem scan (npm deps, secrets, Dockerfile/compose misconfig)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -81,7 +81,7 @@ jobs:
           output: trivy-fs.txt
           exit-code: "0"
       - name: Trivy filesystem scan (SARIF)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -92,7 +92,7 @@ jobs:
       - name: Build image
         run: docker build -t property-workflows:${{ github.sha }} .
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: property-workflows:${{ github.sha }}
           format: table
@@ -101,7 +101,7 @@ jobs:
           exit-code: "0"
           skip-setup-trivy: true
       - name: Gate — no CRITICAL vulnerabilities with a fix
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
