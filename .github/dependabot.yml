@@ -12,6 +12,10 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    # Мажорні версії (TypeScript 7, ESLint 10…) змінюють API — оновлюємо свідомо, окремим PR, а не автоматично.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
