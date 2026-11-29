@@ -37,32 +37,44 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
 
 /** Один знімок: помилка однієї сторінки (тайм-аут, немає даних) не валить решту. Grafana тримає відкриті з'єднання,
- * тому чекаємо "load" і фіксовану паузу, а не "networkidle". */
-async function snap(name, url, { wait = 5000, fullPage = false, after } = {}) {
+ * тому чекаємо "load", потрібний елемент і паузу, а не "networkidle". */
+async function snap(name, url, { wait = 5000, selector, viewport = { width: 1600, height: 1000 } } = {}) {
   try {
+    await page.setViewportSize(viewport);
     await page.goto(url, { waitUntil: "load", timeout: 45_000 });
+    if (selector) {
+      await page.waitForSelector(selector, { timeout: 30_000 }).catch(() => console.warn(`snapshot ${name}: no ${selector}`));
+    }
     await page.waitForTimeout(wait);
-    if (after) await after();
-    await page.screenshot({ path: join(out, name), fullPage });
+    await page.screenshot({ path: join(out, name) });
     console.log(`snapshot ${name}`);
   } catch (error) {
     console.warn(`snapshot ${name} failed: ${error.message.split("\n")[0]}`);
   }
 }
 
-await snap("grafana-dashboard.png", `${GRAFANA}/d/property-workflows/property-workflows?orgId=1&from=now-10m&to=now&kiosk`, { wait: 10_000, fullPage: true });
-await snap("jaeger-search.png", `${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, { wait: 4000 });
-await snap("jaeger-trace-runs.png", `${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, {
-  wait: 4000,
-  fullPage: true,
-  after: async () => {
-    const link = page.locator('a[href*="/trace/"]').first();
-    if (await link.count()) {
-      await link.click();
-      await page.waitForTimeout(4000);
-    }
-  },
+// Grafana 11 рендерить панелі ліниво у внутрішньому скрол-контейнері, тому fullPage дає порожній кадр:
+// беремо високий viewport, у який вміщується весь дашборд, і чекаємо, доки з'являться панелі.
+await snap("grafana-dashboard.png", `${GRAFANA}/d/property-workflows/property-workflows?orgId=1&from=now-10m&to=now&kiosk`, {
+  wait: 12_000,
+  selector: ".react-grid-item",
+  viewport: { width: 1600, height: 2400 },
 });
+await snap("jaeger-search.png", `${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, { wait: 4000 });
+
+// Деталі трейсу: ID беремо з API Jaeger і відкриваємо /trace/<id> напряму (посилання на сторінці пошуку веде й на Compare).
+try {
+  const res = await fetch(`${JAEGER}/api/traces?service=property-workflows&operation=${encodeURIComponent("GET /runs")}&limit=20&lookback=1h`);
+  const traces = (await res.json()).data ?? [];
+  const richest = traces.sort((a, b) => b.spans.length - a.spans.length)[0];
+  if (richest) {
+    await snap("jaeger-trace-runs.png", `${JAEGER}/trace/${richest.traceID}`, { wait: 4000, viewport: { width: 1600, height: 1400 } });
+  } else {
+    console.warn("snapshot jaeger-trace-runs.png: no traces for GET /runs");
+  }
+} catch (error) {
+  console.warn(`snapshot jaeger-trace-runs.png failed: ${error.message}`);
+}
 await snap("prometheus-p95.png", `${PROM}/query?g0.expr=${encodeURIComponent(queries.p95_by_route_s)}&g0.tab=graph&g0.range_input=15m`, { wait: 4000 });
 
 await browser.close();
