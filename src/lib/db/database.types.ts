@@ -190,6 +190,21 @@ export type Database = {
         Update: { user_id?: string; day?: string; count?: number };
         Relationships: [];
       };
+      document_drafts: {
+        Row: {
+          id: string;
+          run_id: string;
+          requested_by: string;
+          status: "pending" | "ready" | "refused" | "unavailable";
+          draft: Json | null;
+          model: string | null;
+          created_at: string;
+          completed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       run_documents: {
         Row: {
           id: string;
@@ -315,6 +330,10 @@ export type Database = {
       };
       add_template_task: {
         Args: { p_name: string; p_required: boolean; p_section_id: string; p_template_id: string };
+        Returns: string;
+      };
+      request_document_draft: {
+        Args: { p_run_id: string };
         Returns: string;
       };
       check_run_document: {

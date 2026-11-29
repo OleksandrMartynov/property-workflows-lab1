@@ -7,10 +7,11 @@ import type { Instrumentation } from "next";
 const STACK_FRAMES = 5;
 
 export async function register() {
-  // OTel SDK — лише в Node.js runtime (у edge немає async_hooks) і лише коли задано, куди слати трейси.
-  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
-    await import("./instrumentation.node");
-  }
+  // OTel SDK — лише в Node.js runtime (у edge немає async_hooks) і лише коли задано, куди слати телеметрію:
+  // Azure Monitor (Лаб. 2, Application Insights) або OTLP (Лаб. 1, Jaeger). Обидва одночасно не вмикаємо.
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.APPLICATIONINSIGHTS_CONNECTION_STRING) await import("./instrumentation.azure");
+  else if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) await import("./instrumentation.node");
 }
 
 /** Лише рядки «at …» зі стеку, без заголовка «Назва: текст помилки» і без локальних абсолютних шляхів. */

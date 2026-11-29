@@ -9,7 +9,10 @@ RUN npm ci --no-audit --no-fund
 
 FROM deps AS build
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+# Лаб. 2: адреса статики в Azure Blob Storage (next.config.mjs → assetPrefix); порожньо — статику віддає сервер.
+ARG ASSET_PREFIX=""
+ENV ASSET_PREFIX=${ASSET_PREFIX} \
+    NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:${NODE_VERSION} AS runtime
@@ -30,6 +33,13 @@ COPY --from=build --chown=app:app /app/.next ./.next
 COPY --from=build /app/package.json /app/server.mjs /app/next.config.mjs ./
 COPY --from=build /app/db ./db
 COPY --from=build /app/src/lib/observability/registry.mjs ./src/lib/observability/registry.mjs
+# Лаб. 2: вивантаження статики в Blob (той самий образ — ті самі хеші файлів); міграції — db/migrate-cli.mjs.
+COPY --from=build /app/scripts/publish-assets.mjs ./scripts/publish-assets.mjs
+# next.config.mjs читається й під час роботи сервера: ASSET_PREFIX має збігатися з тим, з яким зібрано .next.
+ARG GIT_SHA=local
+ARG ASSET_PREFIX=""
+ENV GIT_SHA=${GIT_SHA} \
+    ASSET_PREFIX=${ASSET_PREFIX}
 USER app
 EXPOSE 3000
 VOLUME ["/data"]

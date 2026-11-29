@@ -21,6 +21,10 @@ import { MESSAGES, dbErrorCode } from "@/lib/runs/messages";
 import { parseDocumentForm } from "@/lib/runs/run-document";
 import { requireViewer } from "@/lib/db/viewer";
 import { isUuid } from "@/lib/templates/current";
+import { emitDomainEvent } from "@/lib/cloud/events";
+import { cloudConfig, type CloudConfig } from "@/lib/cloud/config";
+import { DraftSchema } from "@/lib/ai/schema";
+import { logEvent } from "@/lib/log";
 
 /**
  * draft — пропозиція на перевірку; unavailable — помічник недоступний, людина заповнює значення сама (AC-DOCAI-13);
@@ -28,6 +32,8 @@ import { isUuid } from "@/lib/templates/current";
  */
 export type DocumentDraftState =
   | { status: "draft"; draft: Draft; notice: string | null }
+  // Лаб. 2: документ поставлено в чергу на фоновий розбір (Azure Function); блок опитує pollDocumentDraft.
+  | { status: "pending"; draftId: string }
   | { status: "unavailable"; message: string }
   | { status: "error"; message: string }
   | null;
@@ -62,6 +68,11 @@ export async function requestDocumentDraft(_prev: DocumentDraftState, formData: 
     countEvent("document_parsed", "unavailable");
     return { status: "unavailable", message: ASSISTANT_UNAVAILABLE };
   }
+  // Лаб. 2, хмарний режим: не чекаємо модель у запиті користувача — чернетка + текст у Blob + повідомлення в чергу
+  // Service Bus; розбирає Azure Function. Піки завантажень вирівнює черга, а не веб-сервер (Queue-Based Load Leveling).
+  const cloud = cloudConfig();
+  if (cloud) return enqueueDraft(db, cloud, String(formData.get("run_id")), text);
+
   const started = performance.now();
   const result = await withSpan("ai.propose_draft", { "ai.model": STUB_MODEL_ID, "ai.input_chars": text.length }, () => proposeDraft({ text }));
   const latencyMs = performance.now() - started;
@@ -122,7 +133,49 @@ export async function saveRunDocument(_prev: SaveDocumentState, formData: FormDa
   });
   countEvent("document_saved", error ? "error" : "ok");
   if (error) return failed(MESSAGES[dbErrorCode(error)]);
+  emitDomainEvent("document.saved", { runId, kind: doc.kind });
 
   revalidatePath(`/runs/${runId}`);
   return { status: "saved" };
+}
+
+type ViewerDb = Awaited<ReturnType<typeof requireViewer>>["db"];
+const QUEUE_FAILURE_SCHEMA = { stage: ["draft", "submit"], code: "token" } as const;
+
+/** Хмарний режим: чернетка в базі (права ще раз перевіряє request_document_draft) → текст і повідомлення в Azure. */
+async function enqueueDraft(db: ViewerDb, cloud: CloudConfig, runId: string, text: string): Promise<DocumentDraftState> {
+  const { data: draftId, error } = await db.rpc("request_document_draft", { p_run_id: runId });
+  if (error || !draftId) {
+    logEvent("document.queue_failed", { stage: "draft", code: error?.code ?? "no_id" }, QUEUE_FAILURE_SCHEMA, "warn");
+    return failed(MESSAGES[dbErrorCode(error)]);
+  }
+  try {
+    const { submitDocumentForParsing } = await import("@/lib/cloud/azure");
+    await withSpan("document.enqueue", { "document.chars": text.length }, () => submitDocumentForParsing(cloud, { draftId, runId }, text));
+  } catch (err) {
+    // Blob чи Service Bus недоступні — помічник недоступний (AC-DOCAI-13): людина заповнює значення сама.
+    const code = (err as { code?: string; name?: string })?.code ?? (err as Error)?.name ?? "unknown";
+    logEvent("document.queue_failed", { stage: "submit", code }, QUEUE_FAILURE_SCHEMA, "warn");
+    countEvent("document_parsed", "unavailable");
+    return { status: "unavailable", message: ASSISTANT_UNAVAILABLE };
+  }
+  countEvent("document_parsed", "queued");
+  return { status: "pending", draftId };
+}
+
+/**
+ * Лаб. 2: стан фонового розбору. Чернетку бачить лише той, хто її запросив (RLS document_drafts_select_own);
+ * чужий чи неіснуючий id — однаково «не знайдено». Значення ще раз проходять схему Draft — довіряємо лише перевіреному.
+ */
+export async function pollDocumentDraft(draftId: string): Promise<DocumentDraftState> {
+  const { db } = await requireViewer();
+  if (!isUuid(draftId)) return failed(MESSAGES.DB_ERROR);
+  const { data, error } = await db.from("document_drafts").select("status, draft").eq("id", draftId).maybeSingle();
+  if (error) return failed(MESSAGES[dbErrorCode(error)]);
+  if (!data) return failed(MESSAGES.DB_ERROR);
+  if (data.status === "pending") return { status: "pending", draftId };
+  if (data.status === "refused") return failed(REFUSED_MESSAGE);
+  const parsed = data.status === "ready" ? DraftSchema.safeParse(data.draft) : null;
+  if (!parsed?.success) return { status: "unavailable", message: ASSISTANT_UNAVAILABLE };
+  return { status: "draft", draft: parsed.data, notice: parsed.data.status === "needs_info" ? NEEDS_INFO_MESSAGE : null };
 }
