@@ -36,23 +36,34 @@ writeFileSync(join(out, "prometheus-summary.json"), JSON.stringify(summary, null
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
 
-await page.goto(`${GRAFANA}/d/property-workflows/property-workflows?orgId=1&from=now-10m&to=now&kiosk`, { waitUntil: "networkidle" });
-await page.waitForTimeout(6000);
-await page.screenshot({ path: join(out, "grafana-dashboard.png"), fullPage: true });
-
-await page.goto(`${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, { waitUntil: "networkidle" });
-await page.waitForTimeout(3000);
-await page.screenshot({ path: join(out, "jaeger-search.png") });
-const traceLink = page.locator('a[href*="/trace/"]').first();
-if (await traceLink.count()) {
-  await traceLink.click();
-  await page.waitForTimeout(4000);
-  await page.screenshot({ path: join(out, "jaeger-trace-runs.png"), fullPage: true });
+/** Один знімок: помилка однієї сторінки (тайм-аут, немає даних) не валить решту. Grafana тримає відкриті з'єднання,
+ * тому чекаємо "load" і фіксовану паузу, а не "networkidle". */
+async function snap(name, url, { wait = 5000, fullPage = false, after } = {}) {
+  try {
+    await page.goto(url, { waitUntil: "load", timeout: 45_000 });
+    await page.waitForTimeout(wait);
+    if (after) await after();
+    await page.screenshot({ path: join(out, name), fullPage });
+    console.log(`snapshot ${name}`);
+  } catch (error) {
+    console.warn(`snapshot ${name} failed: ${error.message.split("\n")[0]}`);
+  }
 }
 
-await page.goto(`${PROM}/query?g0.expr=${encodeURIComponent(queries.p95_by_route_s)}&g0.tab=graph&g0.range_input=15m`, { waitUntil: "networkidle" });
-await page.waitForTimeout(3000);
-await page.screenshot({ path: join(out, "prometheus-p95.png") });
+await snap("grafana-dashboard.png", `${GRAFANA}/d/property-workflows/property-workflows?orgId=1&from=now-10m&to=now&kiosk`, { wait: 10_000, fullPage: true });
+await snap("jaeger-search.png", `${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, { wait: 4000 });
+await snap("jaeger-trace-runs.png", `${JAEGER}/search?service=property-workflows&operation=GET%20%2Fruns&limit=20&lookback=1h`, {
+  wait: 4000,
+  fullPage: true,
+  after: async () => {
+    const link = page.locator('a[href*="/trace/"]').first();
+    if (await link.count()) {
+      await link.click();
+      await page.waitForTimeout(4000);
+    }
+  },
+});
+await snap("prometheus-p95.png", `${PROM}/query?g0.expr=${encodeURIComponent(queries.p95_by_route_s)}&g0.tab=graph&g0.range_input=15m`, { wait: 4000 });
 
 await browser.close();
 console.log(JSON.stringify(summary, null, 2).slice(0, 4000));
