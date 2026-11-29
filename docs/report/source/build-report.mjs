@@ -19,6 +19,7 @@ const IMG_MAX_PX = 640; // ≈ 17 см
 
 let fig = 0;
 let tab = 0;
+const nextTab = () => tab + 1;
 
 const run = (text, o = {}) => new TextRun({ text, font: FONT, size: o.size ?? BODY, bold: o.bold, italics: o.italics });
 
@@ -221,6 +222,31 @@ const body = [
     `Висновки з аналізу ресурсів. **CPU**: в обох прогонах процес завантажує одне ядро повністю (≈105–107%) – Node.js і PGlite працюють в одному потоці, тож це стеля для поточної архітектури; після оптимізації те саме ядро виконує в 5–18 разів більше корисної роботи, а піки зникли. **Memory**: RSS ≈ 0,9–1,0 ГБ, з них ≈ 210–220 МБ – пам’ять WASM-екземпляра Postgres (external), V8 heap – у середньому 120–130 МБ, витоків не виявлено (heap повертається до базового рівня після GC). **I/O**: запис на диск мізерний (0,5 кБ/с у середньому) – база працює з даними в пам’яті й скидає їх рідко; зростання загального обсягу читання/запису процесу (≈0,9 → 6,1 МБ/с) пояснюється мережею – сервер віддає в кілька разів більше відповідей. Головне вузьке місце – не I/O, а синхронне виконання SQL у головному потоці.`,
   ),
 
+  H2("2.1. Тривалий (soak) тест і пошук витоків пам’яті"),
+  P(
+    "Короткі прогони по 15 с не показують витоків, тому додано скрипт `scripts/soak-test.sh`: сервер запускається з `--heapsnapshot-signal`, отримує 4 цикли змішаного навантаження (`/`, `/runs`, `/runs/[id]`, `/templates` по 45 с, разом ≈13 хв), раз на секунду знімаються метрики, а після першого й останнього циклу – знімки купи V8. Скрипт `scripts/heap-diff.mjs` порівнює знімки за типами й конструкторами об’єктів. Вимірювання на MacBook Air (Apple M5, 16 ГБ), Node.js 22.",
+  ),
+  ...figure("docs/perf/soak-memory.png", "Soak-тест: RSS, пам’ять WASM, V8 heap, RPS і затримка event loop протягом 13 хв"),
+  ...table("Порівняння знімків купи після 1-го та 4-го циклу", D.soak.heap, [0.46, 0.18, 0.18, 0.18], { align: [undefined, R, R, R] }),
+  P(
+    "**Витоку пам’яті немає**: між знімками купа зросла на 0,74 МБ, і майже весь приріст – скомпільований JIT-код (оптимізація гарячих функцій), а не дані; кількість об’єктів практично не змінилась, середній heap used стабільний, RSS після прогріву лише зменшується. Водночас вимірювання показало два ефекти, які важливо не сплутати з проблемами застосунку (таблиця " + nextTab() + "). Після знімка купи V8 продовжує відстежувати ідентифікатори об’єктів, тому час GC зріс з ≈20 до ≈95–170 мс/с, а пропускна здатність упала на 25–30%; контрольний прогін без проміжного знімка цього не має. Поступове зниження RPS на 15–18% за 10 хв є в обох прогонах при стабільних пам’яті й GC – найімовірніше, це тротлінг ноутбука з пасивним охолодженням під тривалим навантаженням.",
+  ),
+  ...table("Пропускна здатність за циклами soak-тесту", D.soak.table, [0.1, 0.48, 0.42]),
+
+  H2("2.2. Продуктивність клієнтської частини (Lighthouse, бандл)"),
+  P(
+    "Серверні метрики не показують, що відбувається в браузері, тому додано **Lighthouse** (`scripts/lighthouse.sh`): сторінка входу й сторінки менеджера (з підписаною cookie сесії) у двох профілях – Desktop і Mobile (тротлінг CPU ×4 і мережі 4G). Оцінюються Performance, Accessibility, Best Practices і Core Web Vitals: FCP, LCP, Total Blocking Time (TBT), CLS. Розміри клієнтських JS-чанків рахує `scripts/bundle-report.mjs` (у Turbopack класичний `@next/bundle-analyzer` недоступний).",
+  ),
+  ...table("Результати Lighthouse до та після виправлення сторінки входу", D.lighthouse.table, [0.25, 0.07, 0.07, 0.07, 0.1, 0.1, 0.1, 0.08, 0.16], { align: [undefined, R, R, R, R, R, R, R, R] }),
+  P(
+    "Усі сторінки застосунку отримали 95–100 балів і 100 за доступністю, окрім сторінки входу: **Desktop – 62 бали, TBT 1771 мс**. Там є декоративна 3D-сцена на three.js – найбільший чанк бандла (таблиця " + nextTab() + "), але її бібліотека завантажується ліниво (`next/dynamic`) і виконується лише ≈190 мс. CPU-профіль сторінки (Chrome DevTools Protocol) вказав на інше: 755 мс власного часу займала функція `hasWebGL2()`, яка для перевірки підтримки створювала пробний WebGL2-контекст і одразу його знищувала, причому в той момент, коли шейдер тла сторінки ще компілювався на GPU. Перевірку замінено на `typeof WebGL2RenderingContext`, а щоб не втратити захист від GPU з чорного списку, сцену загорнуто в error boundary, який у разі помилки створення контексту показує звичайну картку (перевірено підміною `getContext`).",
+  ),
+  ...table("Найбільші клієнтські JS-чанки", D.lighthouse.bundle, [0.25, 0.15, 0.13, 0.47], { align: [undefined, R, R] }),
+  ...figure("docs/perf/lighthouse-login.png", "Lighthouse для сторінки входу до та після виправлення"),
+  P(
+    "Результат: Desktop 62 → 99 балів, TBT 1771 → 0 мс, LCP 1,10 → 0,90 с; Mobile 84 → 97 балів, TBT 433 → 8 мс (на вузькому екрані сцени немає, але пробний контекст створювався й там). Вага сторінки не змінилась – змінився лише момент і спосіб роботи головного потоку.",
+  ),
+
   H2("3. Логування та трейсинг"),
   P(
     "**Логування.** Модуль `src/lib/log.ts` пише структуровані журнали – один рядок JSON на подію (`run.launched`, `llm.call`, `auth.login_failed`, `server.error`, `health.db_down`). Записуються лише поля з білого списку (без персональних даних і секретів), до кожного рядка додаються `traceId` і `spanId` активного span-а, що дозволяє перейти від журналу до трейсу. У Docker журнали йдуть у stdout і читаються через `docker compose logs`.",
@@ -233,7 +259,9 @@ const body = [
 
   H2("4. Профілювання"),
   P(
-    "Налаштовано профілювання вбудованими засобами V8: `npm run profile:cpu` (`node --cpu-prof`), `npm run profile:heap` (`node --heap-prof`), `npm run profile:inspect` (Chrome DevTools). Скрипт `scripts/cpuprofile-summary.mjs` розбирає `.cpuprofile` і рахує самочас за шарами (PGlite, Next.js/React, Node.js core, GC, код застосунку) та топ функцій. Профіль знято під тим самим навантаженням (≈57 с, ≈50 тис. семплів) до й після оптимізації (таблиця 3, рисунок " +
+    "Налаштовано профілювання вбудованими засобами V8: `npm run profile:cpu` (`node --cpu-prof`), `npm run profile:heap` (`node --heap-prof`), `npm run profile:inspect` (Chrome DevTools). Скрипт `scripts/cpuprofile-summary.mjs` розбирає `.cpuprofile` і рахує самочас за шарами (PGlite, Next.js/React, Node.js core, GC, код застосунку) та топ функцій. Профіль знято під тим самим навантаженням (≈57 с, ≈50 тис. семплів) до й після оптимізації (таблиця " +
+      nextTab() +
+      ", рисунок " +
       nextFig() +
       ").",
   ),
@@ -243,11 +271,23 @@ const body = [
     "До оптимізації 69% часу CPU займав Postgres у WASM (перевірка прав на кожен рядок). Після – частка бази впала до 48,8%, а час рендерингу Next.js/React зріс з 3,1% до 14,1%: процес тепер обслуговує значно більше сторінок за той самий час, і вузьким місцем стає вже генерація HTML. Відповідно зросла частка GC (1,2 → 4,4%) – більше відповідей означає більше короткоживучих об’єктів.",
   ),
 
+  H2("4.1. Профілювання clinic.js"),
+  P(
+    "Додатково застосовано **clinic.js** – набір профайлерів для Node.js, згаданий у методичних вказівках. `clinic doctor` автоматично діагностує тип проблеми (event loop, I/O, пам’ять) за CPU, пам’яттю, затримкою й утилізацією event loop; `clinic flame` будує flamegraph. Обидва запущено під тим самим навантаженням до й після оптимізації RLS (Node.js 22; clinic 13 не працює на Node.js 24 і на першому запуску зависає на запиті телеметрії – її вимкнено в конфігурації).",
+  ),
+  ...table("Навантаження під clinic doctor до та після оптимізації (15 с, 10 з’єднань)", D.clinic.table, [0.2, 0.15, 0.25, 0.15, 0.25], { align: [undefined, R, R, R, R] }),
+  ...figure("docs/perf/clinic/clinic-doctor-before.png", "clinic doctor до оптимізації: затримка event loop до ≈450 мс"),
+  ...figure("docs/perf/clinic/clinic-doctor-after.png", "clinic doctor після оптимізації: затримка event loop ≤ 80 мс"),
+  ...figure("docs/perf/clinic/clinic-flame-after.png", "clinic flame після оптимізації: найгарячіші кадри – WASM-функції PGlite"),
+  P(
+    "Doctor в обох випадках позначає «Event Loop issue», але характер різний: до оптимізації затримка event loop сягала ≈450 мс (окремі запити блокували сервер), після – не більше 80 мс. Утилізація event loop лишається ≈100%, бо навантажувальний тест доводить сервер до межі, а SQL і рендеринг виконуються в одному потоці; це підтверджує рекомендацію винести базу з головного потоку. Flamegraph показує, що найгарячіші кадри – функції Postgres у WebAssembly, викликані з `execProtocolRawSync` PGlite.",
+  ),
+
   H2("5. Аналіз коду (SonarCloud)"),
   P(
     "Інтегровано **SonarCloud**: файл `sonar-project.properties` (ключ проєкту, організація, джерела, тести, виключення згенерованих файлів, звіт покриття `coverage/lcov.info`) і крок `SonarSource/sonarqube-scan-action` у CI. Сканування запускається після тестів, тож SonarCloud отримує покриття. Крок виконується лише за наявності секрету `SONAR_TOKEN`, щоб форки й PR від Dependabot не падали без токена.",
   ),
-  P(D.sonar.status),
+  P(D.sonar.status.replace("{T}", String(nextTab())).replace("{F}", String(nextFig()))),
   ...table("Результати аналізу SonarCloud", D.sonar.table, [0.4, 0.3, 0.3]),
   ...figure("docs/observability/sonarcloud-summary.png", "SonarCloud: підсумок аналізу гілки main"),
   ...D.sonar.findings.map(P),
@@ -313,6 +353,9 @@ const body = [
       ["Навантаження", "autocannon", "`scripts/load-test.mjs`, `scripts/perf-run.sh`"],
       ["Ресурси процесу", "`/metrics` + `/proc/<pid>`", "`scripts/sample-metrics.mjs`"],
       ["Профілювання", "V8 `--cpu-prof`, `--heap-prof`, Chrome DevTools", "`npm run profile:*`, `scripts/cpuprofile-summary.mjs`"],
+      ["Діагностика Node.js", "clinic.js (Doctor, Flame)", "`reports/clinic`, `docs/perf/clinic`"],
+      ["Витоки пам’яті", "soak-тест, heap snapshot V8", "`scripts/soak-test.sh`, `scripts/heap-diff.mjs`"],
+      ["Клієнтська частина", "Lighthouse, аналіз чанків", "`scripts/lighthouse.sh`, `scripts/bundle-report.mjs`"],
       ["Трейсинг", "OpenTelemetry SDK, Jaeger", "`src/instrumentation*.ts`, `src/lib/observability/tracing.ts`"],
       ["Журнали", "JSON-логер з traceId", "`src/lib/log.ts`"],
       ["Метрики", "Prometheus client, Prometheus, Grafana", "`src/lib/observability/metrics.ts`, `observability/`"],

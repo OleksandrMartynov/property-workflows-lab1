@@ -41,9 +41,9 @@ SESSION_SECRET=compose-local-secret-change-me npm run load -- --url http://local
 | № | Завдання | Де |
 |---|---|---|
 | 1 | Наявний проєкт | Property Workflows (Next.js 16 + React 19 + Postgres) |
-| 2 | Аналіз продуктивності: CPU, I/O, memory | `scripts/perf-run.sh`, `scripts/sample-metrics.mjs` (`/metrics` + `/proc/<pid>`), `scripts/load-test.mjs` (autocannon). Результати й графіки — `docs/perf/` |
+| 2 | Аналіз продуктивності: CPU, I/O, memory | `scripts/perf-run.sh`, `scripts/sample-metrics.mjs` (`/metrics` + `/proc/<pid>`), `scripts/load-test.mjs` (autocannon). Результати й графіки — `docs/perf/`. Soak-тест на витоки пам'яті зі знімками купи — `scripts/soak-test.sh`, `scripts/heap-diff.mjs`. Клієнтська частина — `scripts/lighthouse.sh` (Lighthouse, Desktop/Mobile), `scripts/bundle-report.mjs` (розміри чанків) |
 | 3 | Логування й трейсинг | Структурований JSON-журнал з allowlist полів і `traceId` (`src/lib/log.ts`). OpenTelemetry SDK → OTLP → Jaeger (`src/instrumentation*.ts`). Span-и `db.*`, `ai.*`, `auth.*` (`src/lib/observability`) |
-| 4 | Профілювання | `npm run profile:cpu` / `profile:heap` (`node --cpu-prof` / `--heap-prof`), `npm run profile:summary` (самочас за шарами й функціями), `profile:inspect` (Chrome DevTools) |
+| 4 | Профілювання | `npm run profile:cpu` / `profile:heap` (`node --cpu-prof` / `--heap-prof`), `npm run profile:summary` (самочас за шарами й функціями), `profile:inspect` (Chrome DevTools). clinic.js Doctor і Flame (Node.js 22) — знімки й звіти в `docs/perf/clinic/` |
 | 5 | Аналіз коду | SonarCloud: `sonar-project.properties`, крок у `.github/workflows/ci.yml` (+ покриття lcov) |
 | 6 | `.editorconfig` | `.editorconfig` |
 | 7 | Trivy | `trivy.yaml`, `.trivyignore`; у CI — fs (залежності, секрети, конфігурації) та образ Docker, SARIF → Code scanning |

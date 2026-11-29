@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { CompletionGlow } from "./completion-glow";
@@ -31,20 +31,23 @@ import { StatusIcon } from "./status-badge";
 // Без WebGL — лише картка.
 const BlueprintScene = dynamic(() => import("./blueprint-scene"), { ssr: false, loading: () => null });
 
-// Перевірка WebGL 2 — один раз на сторінку: пробний контекст одразу звільняємо, щоб повторні рендери не плодили
-// контекстів (у Chromium понад ліміт браузер гасить найстаріший — тобто й контекст самої сцени).
-let webgl2: boolean | undefined;
-function hasWebGL2() {
-  if (webgl2 === undefined) {
-    try {
-      const gl = document.createElement("canvas").getContext("webgl2");
-      webgl2 = Boolean(gl);
-      gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch {
-      webgl2 = false;
-    }
+// Чи є WebGL 2 — за наявністю API, без пробного контексту. Пробний getContext("webgl2") стояв у головному потоці поруч
+// із компіляцією шейдера тла й блокував його на ~0,75 с (Lighthouse: TBT 1,8 с на /login, Лаб. 1). Якщо контекст сцени
+// все ж не створиться (GPU у чорному списку, вичерпано ліміт контекстів), SceneBoundary покаже живу картку.
+const hasWebGL2 = () => typeof WebGL2RenderingContext === "function";
+
+/** Помилка створення WebGL-контексту в сцені (R3F кидає її з ефекту) → живу картку замість креслення. */
+class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
-  return webgl2;
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 // На сервері невідомо (null): картка лишається прихованою й не блимає перед появою сцени.
@@ -342,6 +345,7 @@ const reveal = (i: number, delay = 150) => ({ "--i": i, "--reveal-delay": `${del
  */
 function HeroVisual({ playing, reduced }: { playing: boolean; reduced: boolean }) {
   const webgl = useSceneWebGL();
+  const [sceneFailed, setSceneFailed] = useState(false);
   const [stage, setStage] = useState<"scene" | "card">("scene");
   const [replay, setReplay] = useState(0);
   const [take, setTake] = useState(0);
@@ -354,7 +358,7 @@ function HeroVisual({ playing, reduced }: { playing: boolean; reduced: boolean }
     setStage("scene");
   }, []);
 
-  if (webgl === false || reduced) {
+  if (webgl === false || reduced || sceneFailed) {
     return (
       <div className="animate-ui-float">
         <StoryCard playing={playing} reduced={reduced} />
@@ -372,7 +376,11 @@ function HeroVisual({ playing, reduced }: { playing: boolean; reduced: boolean }
           showCard ? "opacity-0 delay-300 duration-300" : "opacity-100 duration-500",
         )}
       >
-        {webgl ? <BlueprintScene playing={playing && !showCard} replay={replay} onIntroEnd={toCard} /> : null}
+        {webgl ? (
+          <SceneBoundary onError={() => setSceneFailed(true)}>
+            <BlueprintScene playing={playing && !showCard} replay={replay} onIntroEnd={toCard} />
+          </SceneBoundary>
+        ) : null}
       </div>
       <div inert={!showCard} className={cn("relative transition-opacity duration-500 ease-standard", showCard ? "opacity-100" : "opacity-0")}>
         <StoryCard key={take} playing={playing && showCard} reduced={reduced} onRestart={toScene} />
