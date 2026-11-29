@@ -19,7 +19,12 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PGLITE_DATA_DIR=/data/pglite
 WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app && mkdir -p /data && chown app:app /data
+# npm/npx/corepack у рантаймі не потрібні (запуск — `node server.mjs`), а їхні вкладені залежності (pacote, sigstore,
+# brace-expansion, ip-address…) Trivy позначав як HIGH. Прибираємо їх і оновлюємо пакети Alpine.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+ && addgroup -S app && adduser -S app -G app && mkdir -p /data && chown app:app /data
 COPY --from=build --chown=app:app /app/node_modules ./node_modules
 COPY --from=build --chown=app:app /app/.next ./.next
 COPY --from=build /app/package.json /app/server.mjs /app/next.config.mjs ./
