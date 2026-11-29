@@ -50,7 +50,7 @@ SESSION_SECRET=compose-local-secret-change-me npm run load -- --url http://local
 | 8 | Метрики | `@prometheus-io/client` (колишній prom-client): HTTP, БД, черга PGlite, бізнес-події, процес (CPU, RSS, heap, event loop, GC). `observability/` — Prometheus, правила алертів, дашборд Grafana |
 | 9 | CI | `.github/workflows/ci.yml`: збірка, lint, typecheck, тести з покриттям, smoke та навантаження, SonarCloud, Trivy. `observability.yml`: compose-стек під навантаженням → знімки Grafana/Jaeger |
 | 10 | C4-діаграми | `docs/architecture/property-workflows-c4.drawio` (draw.io: C4 L1 контекст, C4 L2 контейнери з точками збору M/T/L, CI) і PNG; генератор — `scripts/c4-diagrams.py` |
-| 11 | Звіт | `docs/report/lab1-report.docx` (генератор — `docs/report/source`: `npm i --no-save docx@9.5.1 && node docs/report/source/build-report.cjs . docs/report/source/report-data.json docs/report/lab1-report.docx`). Знімки Grafana/Jaeger/Prometheus — `docs/observability/` |
+| 11 | Звіт | `docs/report/lab1-report.docx` (генератор — `docs/report/source`: `npm i --no-save docx@9.5.1 && node docs/report/source/build-report.mjs . docs/report/source/report-data.json docs/report/lab1-report.docx`). Знімки Grafana/Jaeger/Prometheus — `docs/observability/` |
 
 ## Спостережуваність
 

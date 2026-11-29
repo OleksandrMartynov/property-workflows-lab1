@@ -1,10 +1,10 @@
 // Генератор звіту до Лаб. 1. Використання: node build.js <repo-root> <data.json> <out.docx>
-const fs = require("fs");
-const path = require("path");
-const {
+import fs from "node:fs";
+import path from "node:path";
+import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Footer, PageNumber, Table, TableRow, TableCell,
-  WidthType, ShadingType, BorderStyle, ImageRun, LevelFormat, PageBreak, VerticalAlign,
-} = require("docx");
+  WidthType, ShadingType, BorderStyle, ImageRun, LevelFormat, VerticalAlign,
+} from "docx";
 
 const [repo, dataPath, outPath] = process.argv.slice(2);
 const D = JSON.parse(fs.readFileSync(dataPath, "utf8"));
@@ -38,8 +38,6 @@ const P = (text) =>
 const H1 = (text) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [run(text, { bold: true })] });
 const H2 = (text) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [run(text, { bold: true })] });
 
-const bullet = (text) =>
-  new Paragraph({ numbering: { reference: "bullets", level: 0 }, alignment: AlignmentType.JUSTIFIED, spacing: { line: LINE }, children: rich(text) });
 let numRef = 0;
 const numbered = (items) => {
   const ref = `num${numRef++}`;
@@ -132,10 +130,8 @@ function table(caption, rows, widths, { align } = {}) {
     new Paragraph({ spacing: { after: 0 }, children: [] }),
   ];
 }
-const nextTab = () => tab + 1;
 const R = AlignmentType.RIGHT;
 const uk = (x, d = 1) => x.toFixed(d).replace(".", ",");
-const C = AlignmentType.CENTER;
 
 // ---------- Титульний аркуш ----------
 const center = (text, o = {}) =>
