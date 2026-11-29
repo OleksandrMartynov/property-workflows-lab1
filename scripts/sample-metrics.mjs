@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
+import { localUrl, safePath, safePid } from "./lib/cli-guard.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -15,6 +16,7 @@ const { values } = parseArgs({
   },
 });
 
+const BASE = localUrl(values.url);
 const CLK_TCK = 100; // типове значення USER_HZ на Linux
 
 /** Значення метрики Prometheus (сума всіх серій із цим іменем, опційно — з фільтром міток). */
@@ -32,7 +34,8 @@ function metric(text, name, filter = "") {
   return found ? sum : null;
 }
 
-function proc(pid) {
+function proc(rawPid) {
+  const pid = safePid(rawPid);
   if (!pid || !existsSync(`/proc/${pid}/stat`)) return {};
   const stat = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1].split(" ");
   const io = Object.fromEntries(
@@ -60,7 +63,7 @@ while (Date.now() < until) {
   const t = Date.now();
   let text = "";
   try {
-    text = await (await fetch(`${values.url}/metrics`)).text();
+    text = await (await fetch(`${BASE}/metrics`)).text();
   } catch {
     // застосунок ще не готовий — пропускаємо семпл
   }
@@ -108,7 +111,8 @@ while (Date.now() < until) {
   await new Promise((r) => setTimeout(r, Math.max(0, Number(values.interval) - (Date.now() - t))));
 }
 
-mkdirSync(dirname(values.out), { recursive: true });
+const OUT = safePath(values.out);
+mkdirSync(dirname(OUT), { recursive: true });
 const header = Object.keys(rows[0] ?? { sec: "" });
-writeFileSync(values.out, [header.join(","), ...rows.map((r) => header.map((h) => r[h]).join(","))].join("\n") + "\n");
-console.log(`${rows.length} семплів → ${values.out}`);
+writeFileSync(OUT, [header.join(","), ...rows.map((r) => header.map((h) => r[h]).join(","))].join("\n") + "\n");
+console.log(`${rows.length} семплів → ${OUT}`);

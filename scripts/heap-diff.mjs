@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
+import { safePath } from "./lib/cli-guard.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -17,7 +18,7 @@ if (!fileA || !fileB) {
 
 /** Агрегати за ключем «тип:ім'я» (для object/closure — ім'я конструктора). */
 function summarize(file) {
-  const snap = JSON.parse(readFileSync(file, "utf8"));
+  const snap = JSON.parse(readFileSync(safePath(file), "utf8"));
   const { node_fields: fields, node_types: types } = snap.snapshot.meta;
   const stride = fields.length;
   const iType = fields.indexOf("type");
@@ -65,4 +66,4 @@ const lines = [
   ...rows.slice(0, top).map((r) => `| \`${r.key.slice(0, 60)}\` | ${mb(r.sizeA)} | ${mb(r.sizeB)} | ${mb(r.dSize)} | ${r.dCount} |`),
 ];
 console.log(lines.join("\n"));
-if (values.md) writeFileSync(values.md, `${lines.join("\n")}\n`);
+if (values.md) writeFileSync(safePath(values.md), `${lines.join("\n")}\n`);

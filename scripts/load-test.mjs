@@ -8,6 +8,7 @@ import { createHmac } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { localUrl, safePath } from "./lib/cli-guard.mjs";
 import autocannon from "autocannon";
 
 const { values } = parseArgs({
@@ -28,7 +29,7 @@ function sessionCookie(userId) {
 }
 
 const cookie = sessionCookie(values.user);
-const base = values.url.replace(/\/$/, "");
+const base = localUrl(values.url);
 
 /** id першого запуску зі сторінки /runs — для сценарію сторінки запуску. */
 async function firstRunId() {
@@ -77,8 +78,9 @@ for (const name of selected) {
   console.log(`${name.padEnd(10)} ${String(row.rps).padStart(8)} rps  p50 ${row.latency_p50_ms} ms  p99 ${row.latency_p99_ms} ms  non2xx ${row.non2xx}`);
 }
 
-mkdirSync(values.out, { recursive: true });
-const file = join(values.out, `load-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+const outDir = safePath(values.out);
+mkdirSync(outDir, { recursive: true });
+const file = join(outDir, `load-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
 writeFileSync(file, JSON.stringify({ url: base, duration: Number(values.duration), connections: Number(values.connections), results }, null, 2));
 console.table(results.map((r) => ({ ...r, note: undefined })));
 console.log(`Результат: ${file}`);

@@ -5,6 +5,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { safePath } from "./lib/cli-guard.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -16,7 +17,7 @@ function latestProfile(dir = join("reports", "profiles")) {
   return files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
 }
 
-const file = positionals[0] ?? latestProfile();
+const file = safePath(positionals[0] ?? latestProfile());
 const profile = JSON.parse(readFileSync(file, "utf8"));
 const byId = new Map(profile.nodes.map((n) => [n.id, n]));
 const self = new Map();
@@ -66,7 +67,7 @@ const lines = [
   ...top.map(([k, us], i) => `| ${i + 1} | \`${k.slice(0, 110)}\` | ${ms(us)} | ${pct(us)} |`),
 ];
 console.log(lines.join("\n"));
-if (values.md) writeFileSync(values.md, lines.join("\n") + "\n");
+if (values.md) writeFileSync(safePath(values.md), lines.join("\n") + "\n");
 if (values.json) {
-  writeFileSync(values.json, JSON.stringify({ file, totalMs: totalUs / 1000, layers: Object.fromEntries(layerRows.map(([l, us]) => [l, us / 1000])), top: top.map(([k, us]) => ({ fn: k, selfMs: us / 1000 })) }, null, 2));
+  writeFileSync(safePath(values.json), JSON.stringify({ file, totalMs: totalUs / 1000, layers: Object.fromEntries(layerRows.map(([l, us]) => [l, us / 1000])), top: top.map(([k, us]) => ({ fn: k, selfMs: us / 1000 })) }, null, 2));
 }

@@ -1,5 +1,6 @@
 # Генерує C4-діаграми як .drawio (редагована) і .svg з однаковою геометрією.
 import html, sys
+from pathlib import Path
 from xml.sax.saxutils import escape as _esc
 def escape(t): return _esc(t, {'"': "&quot;"})
 
@@ -216,6 +217,12 @@ p3.edge("sonar", "art", [(1340, 200), (1400, 200)])
 p3.edge("gate", "art", [(1340, 395), (1400, 395)])
 
 pages = [p1, p2, p3]
-drawio(pages, sys.argv[1] + "/property-workflows-c4.drawio")
-for i, p in enumerate(pages): svg(p, sys.argv[1] + f"/c4-page{i+1}.svg")
+# Каталог результатів — лише всередині репозиторію (аргумент командного рядка не повинен виводити за його межі).
+ROOT = Path(__file__).resolve().parent.parent
+OUT = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture")).resolve()
+if OUT != ROOT and ROOT not in OUT.parents:
+    sys.exit(f"output dir outside repository: {OUT}")
+OUT.mkdir(parents=True, exist_ok=True)
+drawio(pages, str(OUT / "property-workflows-c4.drawio"))
+for i, p in enumerate(pages): svg(p, str(OUT / f"c4-page{i+1}.svg"))
 print("ok")

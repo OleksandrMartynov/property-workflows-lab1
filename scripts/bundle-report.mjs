@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
+import { safePath } from "./lib/cli-guard.mjs";
 
 const { values } = parseArgs({ options: { top: { type: "string", default: "10" }, md: { type: "string" } } });
 const dir = join(".next", "static", "chunks");
@@ -43,4 +44,4 @@ const lines = [
   ...rows.slice(0, Number(values.top)).map((r) => `| \`${r.file}\` | ${kb(r.raw)} | ${kb(r.gz)} | ${r.lib} |`),
 ];
 console.log(lines.join("\n"));
-if (values.md) writeFileSync(values.md, `${lines.join("\n")}\n`);
+if (values.md) writeFileSync(safePath(values.md), `${lines.join("\n")}\n`);
