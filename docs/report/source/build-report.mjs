@@ -53,7 +53,8 @@ function rich(text, size = BODY) {
 
 const P = (text) =>
   new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent: { firstLine: INDENT }, spacing: { line: LINE, before: 0, after: 0 }, children: rich(text) });
-const H1 = (text, pageBreakBefore = false) => new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore, children: [run(text.toUpperCase(), { bold: true })] });
+const H1 = (text, pageBreakBefore = false, alignment = AlignmentType.CENTER) =>
+  new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore, alignment, children: [run(text.toUpperCase(), { bold: true })] });
 const H2 = (text) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [run(text, { bold: true })] });
 
 const numberingConfigs = [
@@ -156,9 +157,9 @@ const title = [
 
 // ── Зміст роботи ────────────────────────────────────────────────────────────────────────────────────────────────
 const body = [
-  H1("Тема", true),
+  H1("Тема", true, AlignmentType.LEFT),
   P("Аналіз та інтеграція інструментів для аналізу коду."),
-  H1("Мета роботи"),
+  H1("Мета роботи", false, AlignmentType.LEFT),
   P(
     "Ознайомитися з інструментами та підходами до аналізу та забезпечення якості програмного забезпечення. Навчитися інтегрувати інструменти контролю якості коду, профілювання, метрик та безпеки у процес розробки для автоматизації процесів. Відслідковувати стан системи в конкретному середовищі. Закріпити навички роботи з CI/CD системами (GitHub Actions, GitLab CI) та створення базових архітектурних діаграм для відображення структури й процесів у застосунку.",
   ),
