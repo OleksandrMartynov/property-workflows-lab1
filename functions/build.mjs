@@ -15,6 +15,8 @@ const result = await build({
   sourcemap: true,
   tsconfig: "../tsconfig.json",
   external: ["@azure/functions-core", "pg-native"],
+  // Спільний код із ../src шукає пакети й тут: збірка не залежить від того, що встановлено в корені проєкту.
+  nodePaths: ["node_modules"],
   metafile: true,
   logLevel: "warning",
 });
