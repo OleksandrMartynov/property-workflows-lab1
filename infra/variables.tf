@@ -30,10 +30,10 @@ variable "postgres_sku" {
   default     = "B_Standard_B1ms"
 }
 
-variable "image_tag" {
-  description = "Тег образу застосунку в ACR, який розгортає infra/deploy.sh (зазвичай — короткий SHA коміту)."
+variable "image_repository" {
+  description = "Репозиторій образу застосунку. Образ збирає GitHub Actions (.github/workflows/image.yml) і публікує в GitHub Container Registry: ACR Tasks недоступні на Free Trial / Azure for Students."
   type        = string
-  default     = "latest"
+  default     = "ghcr.io/oleksandrmartynov/property-workflows"
 }
 
 variable "openrouter_models" {

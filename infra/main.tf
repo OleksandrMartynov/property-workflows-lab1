@@ -9,7 +9,7 @@ resource "random_string" "suffix" {
 }
 
 locals {
-  # Глобально унікальні імена (Storage, Key Vault, ACR, Service Bus, PostgreSQL, Function App, DNS VM).
+  # Глобально унікальні імена (Storage, Key Vault, Service Bus, PostgreSQL, Function App, DNS VM).
   suffix = random_string.suffix.result
   name   = "${var.name_prefix}${local.suffix}"
   tags = {

@@ -115,7 +115,7 @@ resource "azurerm_linux_virtual_machine" "app" {
     sku       = "server"
     version   = "latest"
   }
-  # Ідентичність VM: тягне образ з ACR, читає секрети з Key Vault, пише в Blob і Service Bus — без жодного ключа.
+  # Ідентичність VM: читає секрети з Key Vault, пише в Blob і Service Bus — без жодного ключа.
   identity {
     type = "SystemAssigned"
   }
@@ -123,8 +123,7 @@ resource "azurerm_linux_virtual_machine" "app" {
   # Секретів тут немає: їх читає з Key Vault /opt/pw/deploy.sh під час кожного розгортання.
   custom_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
     key_vault     = azurerm_key_vault.main.name
-    acr_name      = azurerm_container_registry.main.name
-    acr_server    = azurerm_container_registry.main.login_server
+    image_repo    = var.image_repository
     domain        = local.app_domain
     blob_endpoint = local.blob_endpoint
     servicebus    = local.servicebus_fqdn
@@ -133,12 +132,6 @@ resource "azurerm_linux_virtual_machine" "app" {
 }
 
 # ── Права VM (принцип найменших прав: лише потрібні ролі й на конкретні ресурси) ──────────────────────────────────
-resource "azurerm_role_assignment" "vm_acr_pull" {
-  scope                = azurerm_container_registry.main.id
-  role_definition_name = "AcrPull"
-  principal_id         = azurerm_linux_virtual_machine.app.identity[0].principal_id
-}
-
 resource "azurerm_role_assignment" "vm_kv_secrets" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets User"

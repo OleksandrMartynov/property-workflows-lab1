@@ -268,13 +268,3 @@ resource "azurerm_key_vault_secret" "openrouter" {
     ignore_changes = [value]
   }
 }
-
-# ── Container Registry: образ застосунку для VM ───────────────────────────────────────────────────────────────────
-resource "azurerm_container_registry" "main" {
-  name                = "acr${local.name}"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
-  sku                 = "Basic"
-  admin_enabled       = false # лише Entra ID: VM тягне образ своєю Managed Identity (AcrPull)
-  tags                = local.tags
-}

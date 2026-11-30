@@ -15,12 +15,8 @@ output "vm_public_ip" {
   value = azurerm_public_ip.vm.ip_address
 }
 
-output "acr_name" {
-  value = azurerm_container_registry.main.name
-}
-
-output "acr_login_server" {
-  value = azurerm_container_registry.main.login_server
+output "image_repository" {
+  value = var.image_repository
 }
 
 output "asset_prefix" {

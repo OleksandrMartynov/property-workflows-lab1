@@ -14,12 +14,11 @@ write_files:
     content: |
       #!/usr/bin/env bash
       # /opt/pw/deploy.sh <тег-образу> — розгортання нової версії. Викликає infra/deploy.sh через az vm run-command.
-      # Кроки: секрети з Key Vault → образ з ACR → міграції бази → статика в Blob → перезапуск compose.
+      # Кроки: секрети з Key Vault → образ з GitHub Container Registry → міграції бази → статика в Blob → compose.
       set -euo pipefail
       TAG="$1"
       KV="${key_vault}"
-      ACR="${acr_name}"
-      IMAGE="${acr_server}/property-workflows:$TAG"
+      IMAGE="${image_repo}:$TAG"
       cd /opt/pw
       log() { echo "{\"event\":\"deploy.$1\",\"ts\":\"$(date -u +%FT%TZ)\",\"tag\":\"$TAG\"}"; }
 
@@ -40,7 +39,7 @@ write_files:
       SEED_RUNS=200
       ENV
 
-      az acr login --name "$ACR" --output none
+      # Образ публічний (ghcr.io): збирає й публікує GitHub Actions, тож VM лише тягне його.
       docker pull "$IMAGE"
       log pulled
 
@@ -111,6 +110,6 @@ runcmd:
   - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   - echo '/swapfile none swap sw 0 0' >> /etc/fstab
   - systemctl enable --now docker
-  # Azure CLI — для входу ідентичністю VM (Key Vault, ACR) у deploy.sh.
+  # Azure CLI — для входу ідентичністю VM (Key Vault) у deploy.sh.
   - curl -sL https://aka.ms/InstallAzureCLIDeb | bash
   - touch /opt/pw/.ready
