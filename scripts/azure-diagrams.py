@@ -56,40 +56,49 @@ a.text(40, 1000, 1850, 110,
        "вебзастосунок кладе текст у Blob і повідомлення в чергу, Function обробляє його й записує пропозицію в базу (шаблон Queue-Based Load Leveling).",
        14, color="#444")
 
-# ================= Варіанти використання =================
-u = Page("Варіанти використання", 1560, 880, "Property Workflows: діаграма варіантів використання (use case)")
-u.node("mgr", "person", 40, 230, 200, 90, "Менеджер", "Actor", "")
-u.node("ven", "person", 40, 640, 200, 90, "Підрядник", "Actor", "")
-u.node("adm", "person", 1320, 230, 200, 90, "Адміністратор", "Actor", "")
-u.node("tmr", "ext", 1320, 640, 200, 90, "Таймер", "Azure Functions", "щогодини")
-u.node("sys", "boundary", 300, 80, 960, 760, "Property Workflows", "вебзастосунок на VM + фонові Azure Functions")
-left = {
-    "launch": (340, 150, "Запустити процес за шаблоном"),
-    "parse": (340, 240, "Розібрати документ (фоновий розбір у черзі)"),
-    "save": (340, 360, "Перевірити й зберегти значення документа"),
-    "runs": (340, 450, "Переглянути запуски та прогрес"),
-    "done": (340, 600, "Позначити задачу виконаною"),
-    "notify": (340, 700, "Отримати сповіщення про подію"),
+# ================= Варіанти використання (UML use case) =================
+# Ролі звірені з базою: адміністратор має всі права менеджера (узагальнення), підрядник позначає виконаними й
+# доповнює документами лише свої задачі (complete_task, task_documents), таймер — функція maintenance.
+D = 20  # зсув усього вниз під заголовок сторінки
+u = Page("Варіанти використання", 1480, 1000, "Property Workflows: UML-діаграма варіантів використання")
+u.node("sys", "system", 260, 60 + D, 980, 890, "Property Workflows")
+u.node("adm", "actor", 105, 120 + D, 50, 100, "Адміністратор")
+u.node("mgr", "actor", 105, 420 + D, 50, 100, "Менеджер")
+u.node("ven", "actor", 105, 770 + D, 50, 100, "Підрядник")
+u.node("tmr", "actor", 1340, 770 + D, 50, 100, "Таймер", "Azure Functions")
+L, R, W, H = 300, 840, 360, 64
+cases = {
+    "tpl": (L, 130, "Редагувати шаблон процесу"),
+    "launch": (L, 290, "Запустити процес за шаблоном"),
+    "runs": (L, 380, "Переглянути запуски та прогрес"),
+    "save": (L, 470, "Зберегти документ запуску"),
+    "done": (L, 620, "Позначити задачу виконаною"),
+    "attach": (L, 760, "Додати документ до задачі"),
+    "mine": (L, 850, "Переглянути свої задачі"),
+    "ver": (R, 130, "Зберегти версію шаблону"),
+    "parse": (R, 470, "Розібрати документ у фоні"),
+    "ai": (R, 610, "Розбір мовною моделлю (OpenRouter)"),
+    "stale": (R, 760, "Нагадати про застряглі запуски"),
+    "purge": (R, 850, "Прибрати тимчасові чернетки"),
 }
-right = {
-    "tpl": (840, 230, "Створити й редагувати шаблон"),
-    "ver": (840, 320, "Зберегти версію шаблону"),
-    "stale": (840, 600, "Нагадування про застряглі запуски"),
-    "purge": (840, 700, "Прибрати тимчасові чернетки"),
-}
-for key, (x, y, title) in {**left, **right}.items():
-    u.node(key, "usecase", x, y, 380, 64, title)
-for k in ("launch", "parse", "save", "runs", "done", "notify"):
-    u.edge("mgr", k, [(240, 275), (340, left[k][1] + 32)], plain=True)
-for k in ("done", "notify"):
-    u.edge("ven", k, [(240, 685), (340, left[k][1] + 32)], plain=True)
-for k in ("tpl", "ver"):
-    u.edge("adm", k, [(1320, 275), (1220, right[k][1] + 32)], plain=True)
-u.edge("adm", "runs", [(1320, 290), (1240, 290), (1240, 482), (720, 482)], plain=True)
-for k in ("stale", "purge"):
-    u.edge("tmr", k, [(1320, 685), (1220, right[k][1] + 32)], plain=True)
-u.edge("parse", "save", [(530, 304), (530, 360)], "«include»", lpos=(600, 332), dashed=True)
+for key, (x, y, title) in cases.items():
+    u.node(key, "usecase", x, y + D, W, H, title)
+mid = lambda k: cases[k][1] + D + H // 2  # вертикальний центр еліпса
 
+# Асоціації актор — варіант використання.
+u.edge("adm", "tpl", [(155, 165 + D), (L, mid("tpl"))], plain=True)
+for k in ("launch", "runs", "save", "done"):
+    u.edge("mgr", k, [(155, 465 + D), (L, mid(k))], plain=True)
+for k in ("done", "attach", "mine"):
+    u.edge("ven", k, [(155, 815 + D), (L, mid(k))], plain=True)
+for k in ("stale", "purge"):
+    u.edge("tmr", k, [(1340, 815 + D), (R + W, mid(k))], plain=True)
+# Узагальнення акторів: адміністратор успадковує всі варіанти використання менеджера.
+u.edge("adm", "mgr", [(105, 170 + D), (70, 170 + D), (70, 470 + D), (105, 470 + D)], head="triangle")
+# «extend»: необов'язкова поведінка, стрілка — від розширення до базового варіанта.
+u.edge("ver", "tpl", [(R, mid("ver")), (L + W, mid("tpl"))], "«extend»", dashed=True, head="open")
+u.edge("parse", "save", [(R, mid("parse")), (L + W, mid("save"))], "«extend»", dashed=True, head="open")
+u.edge("ai", "parse", [(R + W // 2, cases["ai"][1] + D), (R + W // 2, cases["parse"][1] + D + H)], "«extend»", lpos=(R + W // 2 + 60, 590 + D), dashed=True, head="open")
 
 def main():
     out = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture/lab2")).resolve()
