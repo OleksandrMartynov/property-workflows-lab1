@@ -19,9 +19,9 @@ variable "name_prefix" {
 }
 
 variable "vm_size" {
-  description = "Розмір VM вебзастосунку. B1s (1 vCPU, 1 ГБ) — безкоштовні 750 год/міс; B2s — запас під навантаження."
+  description = "Розмір VM вебзастосунку (x64: образ збирається під linux/amd64). B2ats_v2 (2 vCPU, 1 ГБ) — у безкоштовних 750 год/міс і доступний у swedencentral; B1s у нових регіонах часто недоступний."
   type        = string
-  default     = "Standard_B1s"
+  default     = "Standard_B2ats_v2"
 }
 
 variable "postgres_sku" {
