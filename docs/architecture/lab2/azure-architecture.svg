@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1130" viewBox="0 0 1920 1130" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A4A4A"/></marker></defs>
+<rect width="1920" height="1130" fill="#ffffff"/>
+<text x="40" y="46" font-size="22" font-weight="700" fill="#222">Property Workflows в Azure: архітектура рішення й інтеграція хмарних сервісів</text>
+<rect x="320" y="70" width="1300" height="900" rx="8" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="8 4"/>
+<text x="334" y="94" font-size="15" font-weight="700" fill="#333">Microsoft Azure · Sweden Central · rg-pwlab2</text>
+<text x="334" y="112" font-size="12" fill="#555">[інфраструктура — Terraform; доступ між сервісами — Managed Identity + RBAC, без ключів]</text>
+<polyline points="270,230 360,230" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="155,290 155,740 360,740" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="740,220 820,220" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="560,310 560,400" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="360,290 335,290 335,700 360,700" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="740,285 790,285 790,450 820,450" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="990,570 990,660" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="820,760 740,760" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="820,690 775,690 775,520 740,520" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="1160,755 1680,755" fill="none" stroke="#4A4A4A" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<polyline points="1160,700 1420,700 1420,310" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="1160,450 1300,450 1300,310" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="700,170 700,140 1260,140 1260,170" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="1785,250 1785,310" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="1785,420 1785,480" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<polyline points="1680,530 1645,530 1645,118 600,118 600,170" fill="none" stroke="#4A4A4A" stroke-width="1.6" marker-end="url(#arr)"/>
+<rect x="40" y="170" width="230" height="120" rx="18" fill="#08427B" stroke="#1F4E79"/>
+<circle cx="155.0" cy="148" r="28" fill="#08427B" stroke="#1F4E79"/>
+<text x="155.0" y="205.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Користувач</text>
+<text x="155.0" y="222.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Person · браузер]</text>
+<text x="155.0" y="247.0" text-anchor="middle" font-size="12.5" fill="#fff">менеджер, адміністратор,</text>
+<text x="155.0" y="264.0" text-anchor="middle" font-size="12.5" fill="#fff">підрядник</text>
+<rect x="360" y="170" width="380" height="140" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="550.0" y="215.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Віртуальна машина</text>
+<text x="550.0" y="232.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Azure VM · B2ts_v2 · Ubuntu 24.04 · Docker]</text>
+<text x="550.0" y="257.0" text-anchor="middle" font-size="12.5" fill="#fff">Caddy (HTTPS, Let's Encrypt) → вебзастосунок</text>
+<text x="550.0" y="274.0" text-anchor="middle" font-size="12.5" fill="#fff">Next.js + server.mjs</text>
+<rect x="820" y="170" width="300" height="120" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="970.0" y="205.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Key Vault</text>
+<text x="970.0" y="222.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Secrets]</text>
+<text x="970.0" y="247.0" text-anchor="middle" font-size="12.5" fill="#fff">рядки підключення до бази, сесійний</text>
+<text x="970.0" y="264.0" text-anchor="middle" font-size="12.5" fill="#fff">секрет, ключ OpenRouter</text>
+<rect x="1200" y="170" width="380" height="140" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="1390.0" y="215.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Azure Monitor</text>
+<text x="1390.0" y="232.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Application Insights + Log Analytics]</text>
+<text x="1390.0" y="257.0" text-anchor="middle" font-size="12.5" fill="#fff">запити, залежності, трейси, журнали VM, Functions і</text>
+<text x="1390.0" y="274.0" text-anchor="middle" font-size="12.5" fill="#fff">Service Bus</text>
+<path d="M360,414 a190.0,14 0 0,1 380,0 v122 a190.0,14 0 0,1 -380,0 z" fill="#438DD5" stroke="#1F4E79"/>
+<path d="M360,414 a190.0,14 0 0,0 380,0" fill="none" stroke="#ffffff" stroke-opacity="0.6"/>
+<text x="550.0" y="466.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">PostgreSQL Flexible Server</text>
+<text x="550.0" y="483.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Azure Database for PostgreSQL · B2s · v16]</text>
+<text x="550.0" y="508.5" text-anchor="middle" font-size="12.5" fill="#fff">таблиці, RLS, SQL-функції; ролі pw_app і pw_worker</text>
+<rect x="820" y="380" width="340" height="190" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="990.0" y="441.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Service Bus</text>
+<text x="990.0" y="458.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Standard · Pub/Sub]</text>
+<text x="990.0" y="483.5" text-anchor="middle" font-size="12.5" fill="#fff">черга document-parse</text>
+<text x="990.0" y="500.5" text-anchor="middle" font-size="12.5" fill="#fff">topic domain-events:</text>
+<text x="990.0" y="517.5" text-anchor="middle" font-size="12.5" fill="#fff">підписки notifications, audit</text>
+<rect x="360" y="660" width="380" height="160" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="550.0" y="706.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Blob Storage</text>
+<text x="550.0" y="723.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Object Storage]</text>
+<text x="550.0" y="748.5" text-anchor="middle" font-size="12.5" fill="#fff">assets — статика сайту</text>
+<text x="550.0" y="765.5" text-anchor="middle" font-size="12.5" fill="#fff">documents — тексти на розбір</text>
+<text x="550.0" y="782.5" text-anchor="middle" font-size="12.5" fill="#fff">audit — архів подій</text>
+<rect x="820" y="660" width="340" height="210" rx="8" fill="#0078D4" stroke="#1F4E79"/>
+<text x="990.0" y="723.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Azure Functions</text>
+<text x="990.0" y="740.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Flex Consumption · Node.js 22]</text>
+<text x="990.0" y="765.0" text-anchor="middle" font-size="12.5" fill="#fff">parseDocument — черга</text>
+<text x="990.0" y="782.0" text-anchor="middle" font-size="12.5" fill="#fff">notifyOnDomainEvent — topic</text>
+<text x="990.0" y="799.0" text-anchor="middle" font-size="12.5" fill="#fff">archiveDomainEvent — topic</text>
+<text x="990.0" y="816.0" text-anchor="middle" font-size="12.5" fill="#fff">maintenance — таймер щогодини</text>
+<rect x="1680" y="150" width="210" height="100" rx="18" fill="#08427B" stroke="#1F4E79"/>
+<circle cx="1785.0" cy="128" r="28" fill="#08427B" stroke="#1F4E79"/>
+<text x="1785.0" y="183.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Розробник</text>
+<text x="1785.0" y="200.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[Person]</text>
+<text x="1785.0" y="225.5" text-anchor="middle" font-size="12.5" fill="#fff">git push, terraform apply</text>
+<rect x="1680" y="310" width="210" height="110" rx="8" fill="#8C8C8C" stroke="#6B6B6B"/>
+<text x="1785.0" y="340.0" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">GitHub Actions</text>
+<text x="1785.0" y="357.0" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[CI/CD]</text>
+<text x="1785.0" y="382.0" text-anchor="middle" font-size="12.5" fill="#fff">тести, Sonar, Trivy; збірка</text>
+<text x="1785.0" y="399.0" text-anchor="middle" font-size="12.5" fill="#fff">образу</text>
+<rect x="1680" y="480" width="210" height="100" rx="8" fill="#8C8C8C" stroke="#6B6B6B"/>
+<text x="1785.0" y="513.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">GitHub Container Registry</text>
+<text x="1785.0" y="530.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[ghcr.io]</text>
+<text x="1785.0" y="555.5" text-anchor="middle" font-size="12.5" fill="#fff">образ застосунку</text>
+<rect x="1680" y="700" width="210" height="110" rx="8" fill="#8C8C8C" stroke="#6B6B6B"/>
+<text x="1785.0" y="738.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">OpenRouter</text>
+<text x="1785.0" y="755.5" text-anchor="middle" font-size="11.5" font-style="italic" fill="#EAF2FB">[LLM API (опційно)]</text>
+<text x="1785.0" y="780.5" text-anchor="middle" font-size="12.5" fill="#fff">розбір документа моделлю</text>
+<rect x="293.0" y="220.0" width="44.0" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="315.0" y="235.0" text-anchor="middle" font-size="11.5" fill="#333">HTTPS</text>
+<rect x="81.8" y="550.0" width="146.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="155" y="565.0" text-anchor="middle" font-size="11.5" fill="#333">статика /_next/static</text>
+<rect x="751.6" y="210.0" width="56.800000000000004" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="780.0" y="225.0" text-anchor="middle" font-size="11.5" fill="#333">секрети</text>
+<rect x="496.4" y="345.0" width="127.2" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="560.0" y="360.0" text-anchor="middle" font-size="11.5" fill="#333">SQL · TLS · pw_app</text>
+<rect x="300.2" y="582.0" width="69.6" height="36" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="335" y="597.0" text-anchor="middle" font-size="11.5" fill="#333">текст</text>
+<text x="335" y="613.0" text-anchor="middle" font-size="11.5" fill="#333">документа</text>
+<rect x="745.6" y="342.0" width="88.80000000000001" height="36" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="790" y="357.0" text-anchor="middle" font-size="11.5" fill="#333">документ,</text>
+<text x="790" y="373.0" text-anchor="middle" font-size="11.5" fill="#333">події домену</text>
+<rect x="961.6" y="605.0" width="56.800000000000004" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="990.0" y="620.0" text-anchor="middle" font-size="11.5" fill="#333">тригери</text>
+<rect x="751.6" y="742.0" width="56.800000000000004" height="36" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="780.0" y="757.0" text-anchor="middle" font-size="11.5" fill="#333">читає,</text>
+<text x="780.0" y="773.0" text-anchor="middle" font-size="11.5" fill="#333">видаляє</text>
+<rect x="701.8" y="590.0" width="146.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="775" y="605.0" text-anchor="middle" font-size="11.5" fill="#333">результат · pw_worker</text>
+<rect x="1318.0" y="745.0" width="204.0" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1420.0" y="760.0" text-anchor="middle" font-size="11.5" fill="#333">HTTPS · Retry, Circuit Breaker</text>
+<rect x="1382.0" y="510.0" width="76.0" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1420" y="525.0" text-anchor="middle" font-size="11.5" fill="#333">телеметрія</text>
+<rect x="1258.8" y="390.0" width="82.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1300" y="405.0" text-anchor="middle" font-size="11.5" fill="#333">діагностика</text>
+<rect x="932.4" y="130.0" width="95.2" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="980" y="145.0" text-anchor="middle" font-size="11.5" fill="#333">OpenTelemetry</text>
+<rect x="1753.4" y="270.0" width="63.2" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1785.0" y="285.0" text-anchor="middle" font-size="11.5" fill="#333">git push</text>
+<rect x="1743.8" y="440.0" width="82.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1785.0" y="455.0" text-anchor="middle" font-size="11.5" fill="#333">docker push</text>
+<rect x="1108.8" y="108.0" width="82.4" height="20" rx="3" fill="#fff" fill-opacity="0.95"/>
+<text x="1150" y="123.0" text-anchor="middle" font-size="11.5" fill="#333">docker pull</text>
+<text x="40" y="1014" text-anchor="start" font-size="14" font-weight="400" fill="#444">Сині — сервіси Azure, сірі — зовнішні сервіси, пунктир — межа підписки Azure. Секрети лише в Key Vault: VM читає їх своєю Managed Identity,</text>
+<text x="40" y="1034" text-anchor="start" font-size="14" font-weight="400" fill="#444">Functions — через посилання Key Vault у налаштуваннях. Service Bus без SAS-ключів — лише Microsoft Entra ID. Документ розбирається асинхронно:</text>
+<text x="40" y="1054" text-anchor="start" font-size="14" font-weight="400" fill="#444">вебзастосунок кладе текст у Blob і повідомлення в чергу, Function обробляє його й записує пропозицію в базу (шаблон Queue-Based Load Leveling).</text>
+</svg>

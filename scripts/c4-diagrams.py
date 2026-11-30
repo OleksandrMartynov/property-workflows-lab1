@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape as _esc
 def escape(t): return _esc(t, {'"': "&quot;"})
 
 C = dict(person="#08427B", cont="#438DD5", ext="#8C8C8C", db="#438DD5", obs="#2B6CB0",
-         M="#E8772E", T="#8E44AD", L="#2E9E5B", line="#4A4A4A")
+         M="#E8772E", T="#8E44AD", L="#2E9E5B", line="#4A4A4A", az="#0078D4", usecase="#EAF3FC")
 
 class Page:
     def __init__(s, name, w, h, title):
@@ -13,13 +13,13 @@ class Page:
         s.nodes, s.edges, s.texts = [], [], []
     def node(s, id, kind, x, y, w, h, title, tech="", desc="", badges=""):
         s.nodes.append(dict(id=id, kind=kind, x=x, y=y, w=w, h=h, title=title, tech=tech, desc=desc, badges=badges)); return id
-    def edge(s, src, dst, pts, label="", lpos=None, dashed=False):
-        s.edges.append(dict(src=src, dst=dst, pts=pts, label=label, lpos=lpos, dashed=dashed))
+    def edge(s, src, dst, pts, label="", lpos=None, dashed=False, plain=False):
+        s.edges.append(dict(src=src, dst=dst, pts=pts, label=label, lpos=lpos, dashed=dashed, plain=plain))
     def text(s, x, y, w, h, t, size=13, bold=False, color="#333", align="left"):
         s.texts.append(dict(x=x, y=y, w=w, h=h, t=t, size=size, bold=bold, color=color, align=align))
     def get(s, id): return next(n for n in s.nodes if n["id"] == id)
 
-def fill(kind): return {"person": C["person"], "cont": C["cont"], "ext": C["ext"], "db": C["db"], "obs": C["obs"]}.get(kind)
+def fill(kind): return {"person": C["person"], "cont": C["cont"], "ext": C["ext"], "db": C["db"], "obs": C["obs"], "az": C["az"], "usecase": C["usecase"]}.get(kind)
 
 # ---------------- drawio ----------------
 def drawio(pages, path):
@@ -42,6 +42,7 @@ def drawio(pages, path):
                 base = f"whiteSpace=wrap;html=1;fillColor={fill(k)};strokeColor=#1F4E79;fontColor=#ffffff;verticalAlign=middle;spacing=8;"
                 st = {"db": "shape=cylinder3;size=14;boundedLbl=1;" + base,
                       "person": "rounded=1;arcSize=18;" + base,
+                      "usecase": "ellipse;" + base.replace("fontColor=#ffffff", "fontColor=#1F2D3D"),
                       }.get(k, "rounded=1;arcSize=6;" + base)
                 if k == "ext": st = st.replace("#1F4E79", "#6B6B6B")
             cells.append(f'<mxCell id="{p.name}_{n["id"]}" value="{escape(v)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{n["x"]}" y="{n["y"]}" width="{n["w"]}" height="{n["h"]}" as="geometry"/></mxCell>')
@@ -58,6 +59,7 @@ def drawio(pages, path):
             nx, ny = (dx - d["x"]) / d["w"], (dy - d["y"]) / d["h"]
             st = f"endArrow=block;endFill=1;html=1;rounded=0;strokeColor={C['line']};strokeWidth=1.5;fontSize=11;labelBackgroundColor=#ffffff;exitX={ex:.4f};exitY={ey:.4f};exitDx=0;exitDy=0;entryX={nx:.4f};entryY={ny:.4f};entryDx=0;entryDy=0;"
             if e["dashed"]: st += "dashed=1;"
+            if e.get("plain"): st = st.replace("endArrow=block;endFill=1;", "endArrow=none;")
             pts = "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in e["pts"][1:-1])
             cells.append(f'<mxCell id="{p.name}_e{ei}" value="{escape(e["label"])}" style="{st}" edge="1" parent="1" source="{p.name}_{e["src"]}" target="{p.name}_{e["dst"]}"><mxGeometry relative="1" as="geometry"><Array as="points">{pts}</Array></mxGeometry></mxCell>')
         for ti, t in enumerate(p.texts):
@@ -91,12 +93,18 @@ def svg(p, path):
     for e in p.edges:
         pts = " ".join(f"{x},{y}" for x, y in e["pts"])
         dash = ' stroke-dasharray="6 4"' if e["dashed"] else ""
-        o.append(f'<polyline points="{pts}" fill="none" stroke="{C["line"]}" stroke-width="1.6"{dash} marker-end="url(#arr)"/>')
+        marker = "" if e.get("plain") else ' marker-end="url(#arr)"'
+        o.append(f'<polyline points="{pts}" fill="none" stroke="{C["line"]}" stroke-width="1.6"{dash}{marker}/>')
     for n in [n for n in p.nodes if n["kind"] == "chip"]:
         o.append(f'<circle cx="{n["x"]+13}" cy="{n["y"]+13}" r="13" fill="{C[n["title"]]}"/><text x="{n["x"]+13}" y="{n["y"]+17.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">{n["title"]}</text>')
     for n in [n for n in p.nodes if n["kind"] not in ("boundary", "chip")]:
         x, y, w, h, k = n["x"], n["y"], n["w"], n["h"], n["kind"]
         f = fill(k); stroke = "#6B6B6B" if k == "ext" else "#1F4E79"
+        if k == "usecase":
+            o.append(f'<ellipse cx="{x+w/2}" cy="{y+h/2}" rx="{w/2}" ry="{h/2}" fill="{f}" stroke="{stroke}" stroke-width="1.5"/>')
+            for i, l in enumerate(wrap(n["title"], w - 40, 14)):
+                o.append(f'<text x="{x+w/2}" y="{y+h/2 + 5 + (i - (len(wrap(n["title"], w - 40, 14))-1)/2)*18}" text-anchor="middle" font-size="14" fill="#1F2D3D">{escape(l)}</text>')
+            continue
         if k == "db":
             o.append(f'<path d="M{x},{y+14} a{w/2},14 0 0,1 {w},0 v{h-28} a{w/2},14 0 0,1 {-w},0 z" fill="{f}" stroke="{stroke}"/>')
             o.append(f'<path d="M{x},{y+14} a{w/2},14 0 0,0 {w},0" fill="none" stroke="#ffffff" stroke-opacity="0.6"/>')
@@ -216,13 +224,18 @@ p3.node("art", "obs", 1400, 140, 260, 310, "Артефакти", "upload-artifac
 p3.edge("sonar", "art", [(1340, 200), (1400, 200)])
 p3.edge("gate", "art", [(1340, 395), (1400, 395)])
 
-pages = [p1, p2, p3]
-# Каталог результатів — лише всередині репозиторію (аргумент командного рядка не повинен виводити за його межі).
-ROOT = Path(__file__).resolve().parent.parent
-OUT = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture")).resolve()
-if OUT != ROOT and ROOT not in OUT.parents:
-    sys.exit(f"output dir outside repository: {OUT}")
-OUT.mkdir(parents=True, exist_ok=True)
-drawio(pages, str(OUT / "property-workflows-c4.drawio"))
-for i, p in enumerate(pages): svg(p, str(OUT / f"c4-page{i+1}.svg"))
-print("ok")
+def main():
+    pages = [p1, p2, p3]
+    # Каталог результатів — лише всередині репозиторію (аргумент командного рядка не повинен виводити за його межі).
+    ROOT = Path(__file__).resolve().parent.parent
+    OUT = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture")).resolve()
+    if OUT != ROOT and ROOT not in OUT.parents:
+        sys.exit(f"output dir outside repository: {OUT}")
+    OUT.mkdir(parents=True, exist_ok=True)
+    drawio(pages, str(OUT / "property-workflows-c4.drawio"))
+    for i, p in enumerate(pages): svg(p, str(OUT / f"c4-page{i+1}.svg"))
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()
