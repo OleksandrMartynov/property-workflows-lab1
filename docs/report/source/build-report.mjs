@@ -53,7 +53,7 @@ function rich(text, size = BODY) {
 
 const P = (text) =>
   new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent: { firstLine: INDENT }, spacing: { line: LINE, before: 0, after: 0 }, children: rich(text) });
-const H1 = (text, pageBreakBefore = false) => new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore, children: [run(text, { bold: true })] });
+const H1 = (text, pageBreakBefore = false) => new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore, children: [run(text.toUpperCase(), { bold: true })] });
 const H2 = (text) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [run(text, { bold: true })] });
 
 const numberingConfigs = [
@@ -299,15 +299,6 @@ const body = [
     "SonarCloud і Trivy знайшли помилки й вразливості, які я виправив, тож зараз проєкт має 0 помилок і 0 вразливостей, усі рейтинги якості A, а Docker-образ не містить відомих вразливостей. CI перевіряє кожну зміну автоматично, а захист гілки main не дає злити код, який не пройшов перевірки.",
   ),
 
-  H1("Список використаних джерел"),
-  ...steps([
-    "CI/CD explained. GitHub Resources. URL: https://github.com/resources/articles/devops/ci-cd",
-    "SonarQube Cloud documentation. URL: https://docs.sonarsource.com/sonarqube-cloud/",
-    "The C4 model for visualising software architecture. URL: https://c4model.com/",
-    "OpenTelemetry JavaScript documentation. URL: https://opentelemetry.io/docs/languages/js/",
-    "Prometheus documentation. URL: https://prometheus.io/docs/",
-    "Trivy documentation. URL: https://trivy.dev/",
-  ]),
 ];
 
 const doc = new Document({
@@ -317,7 +308,7 @@ const doc = new Document({
     default: { document: { run: { font: FONT, size: BODY }, paragraph: { spacing: { line: LINE, before: 0, after: 0 } } } },
     paragraphStyles: [
       { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: FONT, size: BODY, bold: true }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120, line: LINE }, keepNext: true, outlineLevel: 0 } },
-      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: FONT, size: BODY, bold: true }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120, line: LINE }, keepNext: true, outlineLevel: 1 } },
+      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true, run: { font: FONT, size: BODY, bold: true }, paragraph: { alignment: AlignmentType.LEFT, spacing: { before: 240, after: 120, line: LINE }, keepNext: true, outlineLevel: 1 } },
     ],
   },
   numbering: { config: numberingConfigs },
