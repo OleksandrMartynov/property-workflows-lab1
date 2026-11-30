@@ -31,37 +31,42 @@ async function asManager(sql, params = []) {
   }
 }
 
+const COUNT = Number(process.env.E2E_COUNT ?? 1);
 const started = Date.now();
 const [run] = await asManager("select id from public.runs where run_manager_id = $1 order by created_at desc limit 1", [MANAGER_A]);
-const [{ id: draftId }] = await asManager("select public.request_document_draft($1) as id", [run.id]);
-log("e2e.draft_created", { draftId, runId: run.id });
-
 const credential = new DefaultAzureCredential();
-const blobName = `${draftId}.txt`;
-await new BlobServiceClient(process.env.AZURE_STORAGE_BLOB_ENDPOINT, credential)
-  .getContainerClient("documents")
-  .getBlockBlobClient(blobName)
-  .upload(TEXT, Buffer.byteLength(TEXT));
+const container = new BlobServiceClient(process.env.AZURE_STORAGE_BLOB_ENDPOINT, credential).getContainerClient("documents");
 const bus = new ServiceBusClient(process.env.AZURE_SERVICEBUS_NAMESPACE, credential);
 const sender = bus.createSender("document-parse");
-await sender.sendMessages({ messageId: draftId, contentType: "application/json", subject: "document.parse", body: { draftId, runId: run.id, blobName } });
+
+// COUNT документів одразу (сплеск): чернетки → тексти в Blob → повідомлення в чергу пачками.
+const ids = [];
+for (let i = 0; i < COUNT; i++) {
+  const [{ id }] = await asManager("select public.request_document_draft($1) as id", [run.id]);
+  ids.push(id);
+}
+await Promise.all(ids.map((id) => container.getBlockBlobClient(`${id}.txt`).upload(TEXT, Buffer.byteLength(TEXT))));
+for (let i = 0; i < ids.length; i += 50) {
+  await sender.sendMessages(ids.slice(i, i + 50).map((id) => ({ messageId: id, contentType: "application/json", subject: "document.parse", body: { draftId: id, runId: run.id, blobName: `${id}.txt` } })));
+}
 await sender.close();
 await bus.close();
-log("e2e.enqueued", { ms: Date.now() - started });
+const enqueuedMs = Date.now() - started;
+log("e2e.enqueued", { count: COUNT, ms: enqueuedMs });
 
-for (let i = 0; i < 60; i++) {
-  const [row] = await asManager("select status, model, draft from public.document_drafts where id = $1", [draftId]);
-  if (row?.status !== "pending") {
-    log("e2e.done", {
-      status: row?.status,
-      model: row?.model,
-      category: row?.draft?.category ?? null,
-      urgency: row?.draft?.urgency ?? null,
-      phone: row?.draft?.phone ?? null,
-      totalMs: Date.now() - started,
-    });
+const timeline = [];
+for (let i = 0; i < 300; i++) {
+  const [{ pending, ready }] = await asManager(
+    "select count(*) filter (where status = 'pending')::int as pending, count(*) filter (where status = 'ready')::int as ready from public.document_drafts where id = any($1::uuid[])",
+    [ids],
+  );
+  timeline.push({ s: Math.round((Date.now() - started) / 1000), pending });
+  if (pending === 0) {
+    const processingMs = Date.now() - started - enqueuedMs;
+    log("e2e.done", { count: COUNT, ready, enqueuedMs, processingMs, totalMs: Date.now() - started, docsPerSec: Math.round((COUNT / (processingMs / 1000)) * 10) / 10 });
+    if (COUNT > 1) log("e2e.timeline", { points: timeline.filter((_, k) => k % 2 === 0).map((p) => `${p.s}s:${p.pending}`).join(" ") });
     await db.end();
-    process.exit(row?.status === "ready" ? 0 : 1);
+    process.exit(ready === COUNT ? 0 : 1);
   }
   await new Promise((r) => setTimeout(r, 1000));
 }

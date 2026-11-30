@@ -10,7 +10,10 @@ export async function register() {
   // OTel SDK — лише в Node.js runtime (у edge немає async_hooks) і лише коли задано, куди слати телеметрію:
   // Azure Monitor (Лаб. 2, Application Insights) або OTLP (Лаб. 1, Jaeger). Обидва одночасно не вмикаємо.
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.APPLICATIONINSIGHTS_CONNECTION_STRING) await import("./instrumentation.azure");
+  // У Docker-образі Azure Monitor уже стартував раніше (otel-preload.mjs) — вдруге не реєструємо.
+  if (process.env.APPLICATIONINSIGHTS_CONNECTION_STRING) {
+    if (!(globalThis as { __pwAzureMonitor?: boolean }).__pwAzureMonitor) await import("./instrumentation.azure");
+  }
   else if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) await import("./instrumentation.node");
 }
 
