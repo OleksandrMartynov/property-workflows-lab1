@@ -56,6 +56,15 @@ await check("pw_app → authenticated менеджера: бачить лише 
   await app.query("reset role");
 });
 
+await check("pw_app → authenticated менеджера: може запросити фоновий розбір документа свого запуску", async () => {
+  await app.query("set local role authenticated");
+  await app.query("select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000002', true)");
+  const { rows: runs } = await app.query("select id from public.runs where run_manager_id = 'a0000000-0000-0000-0000-000000000002' limit 1");
+  const { rows } = await app.query("select public.request_document_draft($1) as id", [runs[0].id]);
+  if (!rows[0].id) throw new Error("no draft id");
+  await app.query("reset role");
+});
+
 await check("pw_worker без SET ROLE не читає document_drafts", () => denied(worker, "select * from public.document_drafts"));
 await check("pw_worker → document_worker не читає таблиць напряму", async () => {
   await worker.query("set local role document_worker");
