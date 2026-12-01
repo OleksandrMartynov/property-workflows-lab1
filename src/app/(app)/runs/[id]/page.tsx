@@ -10,13 +10,13 @@ import { morphName } from "@/components/ui/motion";
 import { FlashNotice } from "@/components/ui/flash-notice";
 import { DoneTaskNotice } from "./_components/done-task-notice";
 import { completeTask } from "../actions";
-import { requestDocumentDraft, saveRunDocument } from "./document-actions";
+import { pollDocumentDraft, requestDocumentDraft, saveRunDocument } from "./document-actions";
 import { loadRunDocuments } from "./_lib/documents";
 import { RunDetail } from "./_components/run-detail";
 import { VendorRunPage } from "./_components/vendor-run-page";
 
 // «Parse a document» (зріз 4, AC-DOCAI-01…16): дії передаємо в дерево явно — клієнтський блок без імпорту серверного коду.
-const DOCUMENT_ACTIONS = { requestDraft: requestDocumentDraft, save: saveRunDocument };
+const DOCUMENT_ACTIONS = { requestDraft: requestDocumentDraft, pollDraft: pollDocumentDraft, save: saveRunDocument };
 
 // Сторінка запуску: AC-RUN-02, AC-RUN-12 (задачі й секції — копія на момент запуску), AC-RUN-04…09 (менеджер запуску й
 // виконавці), AC-TASK-05 (прогрес «N of M done»), AC-TASK-08 (статус кожної задачі), AC-TASK-01…03, 07, 18 (позначка

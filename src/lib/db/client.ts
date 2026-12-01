@@ -1,8 +1,8 @@
-// Мінімальний клієнт у стилі supabase-js поверх локального PGlite: from(...).select(...).eq(...), insert, update і
+// Мінімальний клієнт у стилі supabase-js поверх бази застосунку (PGlite локально чи PostgreSQL у хмарі, driver.ts): from(...).select(...).eq(...), insert, update і
 // rpc(...). Сторінки й дії застосунку лишилися майже без змін, а кожен запит виконується як у Supabase: у транзакції
 // з роллю `authenticated` (або `anon`) і auth.uid() = id користувача — тож RLS-політики та функції бази з міграцій
 // працюють як раніше. Підтримано лише ту частину синтаксису PostgREST, яку використовує застосунок.
-import type { PGlite, Transaction } from "@electric-sql/pglite";
+import type { SqlDb, SqlTx as Transaction } from "./driver";
 import { trace } from "@opentelemetry/api";
 import { observeDbQuery } from "@/lib/observability/db";
 import { metrics } from "@/lib/observability/metrics";
@@ -345,14 +345,14 @@ export class QueryBuilder<T = unknown> implements PromiseLike<DbResult<T>> {
 export type DbClient = ReturnType<typeof createDbClient>;
 
 /**
- * Клієнт від імені користувача (userId) чи анонімного відвідувача (null). Кожен запит — окрема транзакція
- * PGlite (вона ж серіалізує паралельні запити: PGlite має одне з'єднання).
+ * Клієнт від імені користувача (userId) чи анонімного відвідувача (null). Кожен запит — окрема транзакція:
+ * у PGlite вона ж серіалізує паралельні запити (одне з'єднання), у PostgreSQL — бере з'єднання з пулу.
  */
-export function createDbClient(db: PGlite, userId: string | null) {
+export function createDbClient(db: SqlDb, userId: string | null) {
   const run: Runner = (fn) => {
     const queued = performance.now();
     return db.transaction(async (tx) => {
-      // PGlite має одне з'єднання: паралельні запити стоять у черзі. Час очікування — окремо від виконання.
+      // Очікування з'єднання (черга PGlite чи вільне з'єднання пулу pg) — окремо від виконання.
       const waitMs = performance.now() - queued;
       metrics().dbWait.observe(waitMs / 1000);
       trace.getActiveSpan()?.setAttribute("db.lock_wait_ms", Math.round(waitMs * 100) / 100);

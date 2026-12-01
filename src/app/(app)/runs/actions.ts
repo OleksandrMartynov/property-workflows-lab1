@@ -9,6 +9,7 @@ import { validateCaseName } from "@/lib/runs/case-name";
 import { dbErrorCode } from "@/lib/runs/messages";
 import { loadCurrentVersions, loadVersionTasks } from "@/lib/templates/current";
 import { requireViewer } from "@/lib/db/viewer";
+import { emitDomainEvent } from "@/lib/cloud/events";
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "");
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,6 +47,7 @@ export async function launchRun(formData: FormData) {
   countEvent("run_launched", error || !runId ? dbErrorCode(error) : "ok");
   if (error || !runId) redirect(back(dbErrorCode(error)), "replace");
   logEvent("run.launched", { runId, tasks: taskIds.length }, { runId: "token", tasks: "int" });
+  emitDomainEvent("run.launched", { runId, templateId, tasks: taskIds.length });
 
   revalidatePath("/runs");
   // Число моїх відкритих задач біля «Runs» рахує layout (app)/layout.tsx — оновлюємо і його.
@@ -68,8 +70,13 @@ export async function completeTask(formData: FormData) {
   // confirmed=yes додає лише підтверджена дія останньої обов'язкової задачі (withConfirmation у MarkDoneForm).
   // p_confirmed передаємо лише як true: звичайна позначка не залежить від параметра функції бази (default false).
   const confirmed = text(formData, "confirmed") === "yes";
-  const { error } = await db.rpc("complete_task", { p_task_id: taskId, ...(confirmed ? { p_confirmed: true } : {}) });
+  const { data: completed, error } = await db.rpc("complete_task", { p_task_id: taskId, ...(confirmed ? { p_confirmed: true } : {}) });
   countEvent("task_completed", error ? dbErrorCode(error) : "ok");
+  if (!error) {
+    emitDomainEvent("task.completed", { runId, taskId });
+    // Остання обов'язкова задача завершує запуск — окрема подія для підписників (сповіщення менеджера, аудит).
+    if (completed?.[0]?.run_status === "completed") emitDomainEvent("run.completed", { runId });
+  }
   // AC-TASK-03: задача лишається «to do», а користувач бачить текст PM.
   if (error) redirect(`/runs/${encodeURIComponent(runId)}?error=${dbErrorCode(error)}`, "replace");
 

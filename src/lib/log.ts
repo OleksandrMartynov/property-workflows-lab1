@@ -9,6 +9,7 @@
 // Тут навмисно НЕМАЄ типу поля «довільний текст». Нове поле = нове правило в схемі події (див. src/lib/ai/llm-log.ts).
 // Файл не імпортує "server-only" і не читає process.env: його можна імпортувати з тестів Vitest і з коду WS10.
 // Лаб. 1: до кожного рядка додаються traceId/spanId активного span OpenTelemetry — журнал → трейс у Jaeger.
+import { SeverityNumber, logs } from "@opentelemetry/api-logs";
 import { currentTraceIds } from "@/lib/observability/tracing";
 
 /** Як перевіряється значення поля. Не підходить під правило — поле викидаємо мовчки. */
@@ -23,6 +24,8 @@ export type FieldRule =
 export type LogSchema = Readonly<Record<string, FieldRule>>;
 export type LogValue = string | number | boolean;
 export type LogLevel = "info" | "warn" | "error";
+
+const SEVERITY: Record<LogLevel, SeverityNumber> = { info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
 
 /** Найдовше значення рядка в журналі: довше — обрізаємо (id, моделі й маршрути коротші). */
 export const MAX_STRING = 120;
@@ -78,5 +81,13 @@ export function logEvent(
 ): string {
   const line = formatEvent(event, fields, schema);
   console[level](line);
+  // Лаб. 2: той самий рядок — у OpenTelemetry Logs (Azure Monitor → AppTraces). Без зареєстрованого провайдера
+  // (локально, тести) виклик нічого не робить. Атрибути — лише вже відфільтровані поля зі схеми.
+  logs.getLogger("property-workflows").emit({
+    severityNumber: SEVERITY[level],
+    severityText: level.toUpperCase(),
+    body: line,
+    attributes: { event, ...pickAllowed(fields, schema) },
+  });
   return line;
 }

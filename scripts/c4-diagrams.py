@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape as _esc
 def escape(t): return _esc(t, {'"': "&quot;"})
 
 C = dict(person="#08427B", cont="#438DD5", ext="#8C8C8C", db="#438DD5", obs="#2B6CB0",
-         M="#E8772E", T="#8E44AD", L="#2E9E5B", line="#4A4A4A")
+         M="#E8772E", T="#8E44AD", L="#2E9E5B", line="#4A4A4A", az="#0078D4", usecase="#EAF3FC")
 
 class Page:
     def __init__(s, name, w, h, title):
@@ -13,13 +13,14 @@ class Page:
         s.nodes, s.edges, s.texts = [], [], []
     def node(s, id, kind, x, y, w, h, title, tech="", desc="", badges=""):
         s.nodes.append(dict(id=id, kind=kind, x=x, y=y, w=w, h=h, title=title, tech=tech, desc=desc, badges=badges)); return id
-    def edge(s, src, dst, pts, label="", lpos=None, dashed=False):
-        s.edges.append(dict(src=src, dst=dst, pts=pts, label=label, lpos=lpos, dashed=dashed))
+    # head: None — суцільна стрілка (C4); "open" — відкрита (UML include/extend); "triangle" — порожній трикутник (узагальнення).
+    def edge(s, src, dst, pts, label="", lpos=None, dashed=False, plain=False, head=None):
+        s.edges.append(dict(src=src, dst=dst, pts=pts, label=label, lpos=lpos, dashed=dashed, plain=plain, head=head))
     def text(s, x, y, w, h, t, size=13, bold=False, color="#333", align="left"):
         s.texts.append(dict(x=x, y=y, w=w, h=h, t=t, size=size, bold=bold, color=color, align=align))
     def get(s, id): return next(n for n in s.nodes if n["id"] == id)
 
-def fill(kind): return {"person": C["person"], "cont": C["cont"], "ext": C["ext"], "db": C["db"], "obs": C["obs"]}.get(kind)
+def fill(kind): return {"person": C["person"], "cont": C["cont"], "ext": C["ext"], "db": C["db"], "obs": C["obs"], "az": C["az"], "usecase": C["usecase"]}.get(kind)
 
 # ---------------- drawio ----------------
 def drawio(pages, path):
@@ -32,7 +33,13 @@ def drawio(pages, path):
             if k == "chip":
                 cells.append(f'<mxCell id="{p.name}_{n["id"]}" value="{n["title"]}" style="ellipse;html=1;fillColor={C[n["title"]]};strokeColor=#ffffff;strokeWidth=2;fontColor=#ffffff;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="{n["x"]}" y="{n["y"]}" width="26" height="26" as="geometry"/></mxCell>')
                 continue
-            if k == "boundary":
+            if k == "actor":  # UML-актор: чоловічок, підпис під ним
+                v = f'<b>{html.escape(n["title"])}</b>' + (f'<br><span style="font-size:12px">«{html.escape(n["tech"])}»</span>' if n["tech"] else "")
+                st = "shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ffffff;strokeColor=#1F2D3D;strokeWidth=2;fontSize=15;fontColor=#1F2D3D;"
+            elif k == "system":  # межа системи в UML use case: суцільний прямокутник, назва зверху по центру
+                v = f'<b>{html.escape(n["title"])}</b>'
+                st = "rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#333333;strokeWidth=1.5;align=center;verticalAlign=top;spacingTop=8;fontSize=17;fontColor=#1F2D3D;"
+            elif k == "boundary":
                 v = f'<b>{html.escape(n["title"])}</b><br><span style="font-size:11px">[{html.escape(n["tech"])}]</span>'
                 st = "rounded=1;arcSize=2;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;align=left;verticalAlign=top;spacingLeft=12;spacingTop=6;fontSize=14;fontColor=#333333;"
             else:
@@ -42,6 +49,7 @@ def drawio(pages, path):
                 base = f"whiteSpace=wrap;html=1;fillColor={fill(k)};strokeColor=#1F4E79;fontColor=#ffffff;verticalAlign=middle;spacing=8;"
                 st = {"db": "shape=cylinder3;size=14;boundedLbl=1;" + base,
                       "person": "rounded=1;arcSize=18;" + base,
+                      "usecase": "ellipse;" + base.replace("fontColor=#ffffff", "fontColor=#1F2D3D"),
                       }.get(k, "rounded=1;arcSize=6;" + base)
                 if k == "ext": st = st.replace("#1F4E79", "#6B6B6B")
             cells.append(f'<mxCell id="{p.name}_{n["id"]}" value="{escape(v)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{n["x"]}" y="{n["y"]}" width="{n["w"]}" height="{n["h"]}" as="geometry"/></mxCell>')
@@ -58,6 +66,9 @@ def drawio(pages, path):
             nx, ny = (dx - d["x"]) / d["w"], (dy - d["y"]) / d["h"]
             st = f"endArrow=block;endFill=1;html=1;rounded=0;strokeColor={C['line']};strokeWidth=1.5;fontSize=11;labelBackgroundColor=#ffffff;exitX={ex:.4f};exitY={ey:.4f};exitDx=0;exitDy=0;entryX={nx:.4f};entryY={ny:.4f};entryDx=0;entryDy=0;"
             if e["dashed"]: st += "dashed=1;"
+            if e.get("plain"): st = st.replace("endArrow=block;endFill=1;", "endArrow=none;")
+            if e.get("head") == "open": st = st.replace("endArrow=block;endFill=1;", "endArrow=open;endFill=0;endSize=12;")
+            if e.get("head") == "triangle": st = st.replace("endArrow=block;endFill=1;", "endArrow=block;endFill=0;endSize=16;")
             pts = "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in e["pts"][1:-1])
             cells.append(f'<mxCell id="{p.name}_e{ei}" value="{escape(e["label"])}" style="{st}" edge="1" parent="1" source="{p.name}_{e["src"]}" target="{p.name}_{e["dst"]}"><mxGeometry relative="1" as="geometry"><Array as="points">{pts}</Array></mxGeometry></mxCell>')
         for ti, t in enumerate(p.texts):
@@ -81,22 +92,44 @@ def wrap(t, width_px, size):
 
 def svg(p, path):
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{p.w}" height="{p.h}" viewBox="0 0 {p.w} {p.h}" font-family="Segoe UI, Helvetica, Arial, sans-serif">',
-         '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker></defs>' % C["line"],
+         '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker>' % C["line"]
+         + '<marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="%s" stroke-width="1.6"/></marker>' % C["line"]
+         + '<marker id="tri" viewBox="0 0 16 16" refX="15" refY="8" markerWidth="18" markerHeight="18" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,1 L15,8 L1,15 z" fill="#ffffff" stroke="%s" stroke-width="1.6"/></marker></defs>' % C["line"],
          f'<rect width="{p.w}" height="{p.h}" fill="#ffffff"/>',
          f'<text x="40" y="46" font-size="22" font-weight="700" fill="#222">{escape(p.title)}</text>']
     for n in [n for n in p.nodes if n["kind"] == "boundary"]:
         o.append(f'<rect x="{n["x"]}" y="{n["y"]}" width="{n["w"]}" height="{n["h"]}" rx="8" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="8 4"/>')
         o.append(f'<text x="{n["x"]+14}" y="{n["y"]+24}" font-size="15" font-weight="700" fill="#333">{escape(n["title"])}</text>')
         o.append(f'<text x="{n["x"]+14}" y="{n["y"]+42}" font-size="12" fill="#555">[{escape(n["tech"])}]</text>')
+    for n in [n for n in p.nodes if n["kind"] == "system"]:
+        o.append(f'<rect x="{n["x"]}" y="{n["y"]}" width="{n["w"]}" height="{n["h"]}" fill="none" stroke="#333" stroke-width="1.5"/>')
+        o.append(f'<text x="{n["x"]+n["w"]/2}" y="{n["y"]+30}" text-anchor="middle" font-size="17" font-weight="700" fill="#1F2D3D">{escape(n["title"])}</text>')
     for e in p.edges:
         pts = " ".join(f"{x},{y}" for x, y in e["pts"])
         dash = ' stroke-dasharray="6 4"' if e["dashed"] else ""
-        o.append(f'<polyline points="{pts}" fill="none" stroke="{C["line"]}" stroke-width="1.6"{dash} marker-end="url(#arr)"/>')
+        marker = "" if e.get("plain") else ' marker-end="url(#%s)"' % {"open": "open", "triangle": "tri"}.get(e.get("head"), "arr")
+        o.append(f'<polyline points="{pts}" fill="none" stroke="{C["line"]}" stroke-width="1.6"{dash}{marker}/>')
     for n in [n for n in p.nodes if n["kind"] == "chip"]:
         o.append(f'<circle cx="{n["x"]+13}" cy="{n["y"]+13}" r="13" fill="{C[n["title"]]}"/><text x="{n["x"]+13}" y="{n["y"]+17.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">{n["title"]}</text>')
-    for n in [n for n in p.nodes if n["kind"] not in ("boundary", "chip")]:
+    for n in [n for n in p.nodes if n["kind"] not in ("boundary", "chip", "system")]:
         x, y, w, h, k = n["x"], n["y"], n["w"], n["h"], n["kind"]
         f = fill(k); stroke = "#6B6B6B" if k == "ext" else "#1F4E79"
+        if k == "actor":  # чоловічок у тих самих пропорціях, що shape=umlActor у draw.io
+            cx, r = x + w/2, w/4
+            o.append(f'<g fill="none" stroke="#1F2D3D" stroke-width="2" stroke-linecap="round">'
+                     f'<circle cx="{cx}" cy="{y+r}" r="{r}" fill="#ffffff"/>'
+                     f'<line x1="{cx}" y1="{y+2*r}" x2="{cx}" y2="{y+h*2/3}"/>'
+                     f'<line x1="{x}" y1="{y+h/3}" x2="{x+w}" y2="{y+h/3}"/>'
+                     f'<polyline points="{x},{y+h} {cx},{y+h*2/3} {x+w},{y+h}"/></g>')
+            o.append(f'<text x="{cx}" y="{y+h+22}" text-anchor="middle" font-size="15" font-weight="700" fill="#1F2D3D">{escape(n["title"])}</text>')
+            if n["tech"]:
+                o.append(f'<text x="{cx}" y="{y+h+40}" text-anchor="middle" font-size="12" fill="#444">«{escape(n["tech"])}»</text>')
+            continue
+        if k == "usecase":
+            o.append(f'<ellipse cx="{x+w/2}" cy="{y+h/2}" rx="{w/2}" ry="{h/2}" fill="{f}" stroke="{stroke}" stroke-width="1.5"/>')
+            for i, l in enumerate(wrap(n["title"], w - 40, 14)):
+                o.append(f'<text x="{x+w/2}" y="{y+h/2 + 5 + (i - (len(wrap(n["title"], w - 40, 14))-1)/2)*18}" text-anchor="middle" font-size="14" fill="#1F2D3D">{escape(l)}</text>')
+            continue
         if k == "db":
             o.append(f'<path d="M{x},{y+14} a{w/2},14 0 0,1 {w},0 v{h-28} a{w/2},14 0 0,1 {-w},0 z" fill="{f}" stroke="{stroke}"/>')
             o.append(f'<path d="M{x},{y+14} a{w/2},14 0 0,0 {w},0" fill="none" stroke="#ffffff" stroke-opacity="0.6"/>')
@@ -216,13 +249,18 @@ p3.node("art", "obs", 1400, 140, 260, 310, "Артефакти", "upload-artifac
 p3.edge("sonar", "art", [(1340, 200), (1400, 200)])
 p3.edge("gate", "art", [(1340, 395), (1400, 395)])
 
-pages = [p1, p2, p3]
-# Каталог результатів — лише всередині репозиторію (аргумент командного рядка не повинен виводити за його межі).
-ROOT = Path(__file__).resolve().parent.parent
-OUT = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture")).resolve()
-if OUT != ROOT and ROOT not in OUT.parents:
-    sys.exit(f"output dir outside repository: {OUT}")
-OUT.mkdir(parents=True, exist_ok=True)
-drawio(pages, str(OUT / "property-workflows-c4.drawio"))
-for i, p in enumerate(pages): svg(p, str(OUT / f"c4-page{i+1}.svg"))
-print("ok")
+def main():
+    pages = [p1, p2, p3]
+    # Каталог результатів — лише всередині репозиторію (аргумент командного рядка не повинен виводити за його межі).
+    ROOT = Path(__file__).resolve().parent.parent
+    OUT = (ROOT / (sys.argv[1] if len(sys.argv) > 1 else "docs/architecture")).resolve()
+    if OUT != ROOT and ROOT not in OUT.parents:
+        sys.exit(f"output dir outside repository: {OUT}")
+    OUT.mkdir(parents=True, exist_ok=True)
+    drawio(pages, str(OUT / "property-workflows-c4.drawio"))
+    for i, p in enumerate(pages): svg(p, str(OUT / f"c4-page{i+1}.svg"))
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

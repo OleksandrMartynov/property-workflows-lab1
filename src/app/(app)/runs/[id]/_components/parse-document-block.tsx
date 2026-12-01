@@ -5,6 +5,8 @@
 // дії й функції бази (AC-DOCAI-16). Два кроки, між ними — людина:
 //   1. текст (вставлений чи з файлу .txt) → «Propose values»: AI пропонує значення (requestDocumentDraft нічого не пише);
 //   2. людина бачить усі значення в полях, виправляє й лише тоді натискає «Save values» (saveRunDocument) або «Discard».
+// Лаб. 2: у хмарі крок 1 асинхронний — дія ставить документ у чергу (Azure Service Bus → Function) і повертає
+// «pending»; блок, не виходячи зі стану «Reading the document…», опитує pollDraft, доки не з'явиться результат.
 // Форми надсилаються через onSubmit, а не `action`: React 19 після `action` скидає некеровані поля, і після помилки
 // (невірний телефон) людина втратила б введене.
 import { useId, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
@@ -15,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { SparkleIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/input";
+import { ASSISTANT_UNAVAILABLE } from "@/lib/ai/draft";
 import { MAX_DOCUMENT_CHARS } from "@/lib/ai/limits";
 import type { Draft } from "@/lib/ai/schema";
 import { MESSAGES } from "@/lib/runs/messages";
@@ -23,6 +26,8 @@ import { ValueFields } from "./document-fields";
 
 export interface DocumentActions {
   requestDraft: (state: DocumentDraftState, formData: FormData) => Promise<DocumentDraftState>;
+  /** Стан фонового розбору (Лаб. 2, хмарний режим); без неї «pending» вважаємо недоступністю помічника. */
+  pollDraft?: (draftId: string) => Promise<DocumentDraftState>;
   save: (state: SaveDocumentState, formData: FormData) => Promise<SaveDocumentState>;
 }
 
@@ -35,6 +40,8 @@ type Message = { text: string; tone: "error" | "info" } | null;
  * для ручного введення з повідомленням «недоступний» (AC-DOCAI-13) або лише повідомлення без значень (AC-DOCAI-09, 11, 16).
  */
 export function afterProposal(result: DocumentDraftState, seq: number): { values: Values; message: Message } {
+  // Сюди «pending» доходить лише як «не дочекались» — показуємо те саме, що й при недоступному помічнику.
+  if (result?.status === "pending") return { values: { mode: "manual", seq }, message: { text: ASSISTANT_UNAVAILABLE, tone: "info" } };
   if (result?.status === "draft") {
     return { values: { mode: "proposal", draft: result.draft, notice: result.notice, seq }, message: result.notice ? { text: result.notice, tone: "info" } : null };
   }
@@ -53,6 +60,34 @@ async function guarded<T>(run: () => Promise<T>, onFailure: () => void): Promise
     onFailure();
     return undefined;
   }
+}
+
+/** Як часто й як довго чекати результат фонового розбору (Function зазвичай відповідає за 1–5 с). */
+export const POLL_INTERVAL_MS = 1_000;
+export const POLL_TIMEOUT_MS = 60_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Відповідь дії кроку 1 → кінцевий стан: «pending» опитуємо, доки не з'явиться результат, не мине POLL_TIMEOUT_MS
+ * або блок не стане неактуальним (людина очистила його чи почала нове читання — isCurrent() === false).
+ */
+export async function settleDraft(
+  first: DocumentDraftState,
+  poll: DocumentActions["pollDraft"],
+  isCurrent: () => boolean,
+  opts: { intervalMs?: number; timeoutMs?: number; wait?: (ms: number) => Promise<unknown> } = {},
+): Promise<DocumentDraftState | undefined> {
+  const wait = opts.wait ?? sleep;
+  const deadline = Date.now() + (opts.timeoutMs ?? POLL_TIMEOUT_MS);
+  let result = first;
+  while (result?.status === "pending") {
+    if (!poll || Date.now() >= deadline) return { status: "unavailable", message: ASSISTANT_UNAVAILABLE };
+    await wait(opts.intervalMs ?? POLL_INTERVAL_MS);
+    if (!isCurrent()) return undefined;
+    result = await poll(result.draftId);
+  }
+  return result;
 }
 
 /** Файл .txt — у поле тексту; інший файл — відмова (AC-DOCAI-12). */
@@ -75,6 +110,8 @@ function useParseDocument(actions: DocumentActions) {
   const nextSeq = () => (values?.seq ?? 0) + 1;
   // Номер читання файла: застосовуємо лише останнє; очищення блока чи ручне редагування робить поточне неактуальним.
   const readSeq = useRef(0);
+  // Номер запиту «Propose values»: очищення блока робить опитування попереднього запиту неактуальним.
+  const proposeSeq = useRef(0);
   // Лічильник символів поля рахує подію input; текст, змінений кодом (очищення, файл), — нове монтування поля.
   const [textVersion, setTextVersion] = useState(0);
 
@@ -85,6 +122,7 @@ function useParseDocument(actions: DocumentActions) {
 
   const reset = () => {
     readSeq.current += 1;
+    proposeSeq.current += 1;
     setText("");
     setTextVersion((v) => v + 1);
     setValues(null);
@@ -100,8 +138,12 @@ function useParseDocument(actions: DocumentActions) {
     setMessage(null);
     setSaveError(null);
     const seq = nextSeq();
+    const mine = ++proposeSeq.current;
     startReading(async () => {
-      const result = await guarded(() => actions.requestDraft(null, formData), () => setMessage({ text: MESSAGES.DB_ERROR, tone: "error" }));
+      const fail = () => setMessage({ text: MESSAGES.DB_ERROR, tone: "error" });
+      const first = await guarded(() => actions.requestDraft(null, formData), fail);
+      if (first === undefined) return;
+      const result = await guarded(() => settleDraft(first, actions.pollDraft, () => mine === proposeSeq.current), fail);
       if (result === undefined) return;
       const next = afterProposal(result, seq);
       setValues(next.values);

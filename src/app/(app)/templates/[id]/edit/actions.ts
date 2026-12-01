@@ -7,6 +7,7 @@ import { dbErrorCode } from "@/lib/runs/messages";
 import { requireAdmin } from "@/lib/db/viewer";
 import { cleanName } from "@/lib/templates/editor";
 import type { ActionOutcome } from "@/lib/templates/save-state";
+import { emitDomainEvent } from "@/lib/cloud/events";
 
 // Дії редактора шаблону (зріз 2, задача 2): кожна — публічний POST-ендпойнт, тож першим кроком requireAdmin()
 // (getClaims() + роль admin із profiles) до будь-якого запису (AC-EDITOR-08, AC-DSYS-02). Запис — клієнтом
@@ -177,5 +178,6 @@ export async function saveVersion(formData: FormData): Promise<void> {
     fail(error);
     return;
   }
+  emitDomainEvent("template.version_saved", { templateId, version: number });
   back(`?saved=${number}`);
 }

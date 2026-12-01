@@ -1,0 +1,25 @@
+{
+  "name": "property-workflows-functions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Azure Functions (Лаб. 2): фоновий розбір документів із черги Service Bus, підписники подій домену, таймер обслуговування",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "node build.mjs && node package.mjs"
+  },
+  "dependencies": {
+    "@azure/functions": "4.17.1",
+    "@azure/identity": "^4.14.1",
+    "@azure/service-bus": "^7.10.0",
+    "@azure/storage-blob": "^12.34.0",
+    "pg": "^8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
