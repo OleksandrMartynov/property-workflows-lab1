@@ -114,7 +114,7 @@ jobs:
         if: always()
         run: |
           { echo '## Trivy — filesystem'; echo '```'; cat trivy-fs.txt; echo '```'; echo '## Trivy — image'; echo '```'; cat trivy-image.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         continue-on-error: true # Code scanning доступний для публічних репозиторіїв
         with:
